@@ -6,5 +6,6 @@
   "description": "Transforms Markdown notes into a Safari Reader-inspired floating paper sheet with edge-drag resizing, smart heading deduplication, and 2x Retina PNG export.",
   "author": "Ruska R",
   "authorUrl": "https://github.com/jqlong17",
+  "fundingUrl": "https://ko-fi.com/pobbot",
   "isDesktopOnly": false
 }

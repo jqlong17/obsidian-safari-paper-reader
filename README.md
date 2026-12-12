@@ -40,6 +40,12 @@ npm install
 npm run build
 ```
 
+## Support
+
+If **Safari Paper Reader** makes your Obsidian reading experience calmer and cleaner, you can support ongoing development on Ko-fi:
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pobbot)
+
 ## License
 
 MIT © Ruska R
