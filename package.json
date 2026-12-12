@@ -1,0 +1,30 @@
+{
+  "name": "safari-paper-reader",
+  "version": "1.0.0",
+  "description": "Transforms Markdown notes into a Safari Reader-inspired floating paper sheet with edge-drag resizing, smart heading deduplication, and a native-style outline popover.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "typecheck": "tsc -noEmit -skipLibCheck"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "safari-reader",
+    "reading",
+    "typography",
+    "paper"
+  ],
+  "author": "Ruska R",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.24.0",
+    "obsidian": "latest",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "html-to-image": "^1.11.13"
+  }
+}

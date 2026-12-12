@@ -1,0 +1,45 @@
+# Safari Paper Reader
+
+Transforms Obsidian Markdown notes into a **macOS Safari Reader–inspired floating paper sheet** over a matte desktop surface — complete with direct edge-drag width resizing, smart duplicate heading deduplication, optional floating outline card with live scroll tracking, and 2x Retina PNG export.
+
+Designed as a standalone plugin that works cleanly on top of Obsidian's default theme (or alongside community themes) and can be toggled on or off anytime with a single command.
+
+## Features
+
+- **Authentic Safari Reader floating paper sheet**: Matte `#E6E6E6` desktop surface (`#141414` in dark mode) with a crisp sharp-cornered (`0px`) white (`#FFFFFF` / `#202022`) or warm sepia paper sheet and soft multi-layer drop shadow in both **Live Preview** and **Reading View**.
+- **Direct edge-drag width resizing**: Hover over the left or right edge of the paper sheet and drag symmetrically in real time (`560px–1800px`) with a live pixel width pill. Double-click either edge to reset to default width. No cluttered status-bar slider required.
+- **Smart duplicate inline title hiding**: Automatically hides Obsidian's file-name inline title when a note already contains a level-1 `# H1` heading, while keeping the inline title visible for quick notes without a level-1 heading.
+- **1:1 Retina PNG export (`Export to PNG...`)**: Adds **Export to PNG...** right below **Export to PDF** in the note's `···` menu (and Command Palette). Renders the complete note offscreen at 1x / 2x (Retina) / 3x resolution with embedded local images inlined and optional matte desk frame + paper shadow.
+- **Distraction-free reading chrome**: Optional toggles to hide the in-document properties block and bottom-right status bar while paper mode is active.
+- **Optional floating outline card**: Disabled by default so you can keep using Obsidian's built-in sidebar outline; enable it in settings for a flush top-aligned, stationary-toggle outline card with real-time scroll spy.
+- **Clean Apple typography & tables**: `SF Pro Text` / `PingFang SC` stack, `1.85` reading line height, sharp `0px` tables without redundant scrollbars (fully compatible with **Table Column Resizer**), `4px` inner cards and code blocks, soft list markers, and slim macOS-style scrollbars.
+
+## Commands
+
+- **Toggle paper reader mode**: Quickly turn Safari Paper Reader on or off.
+- **Export current note to PNG**: Export the active note as a high-resolution PNG image.
+- **Toggle outline popover**: Open or close the optional floating outline card for the active note.
+- **Reset paper width**: Restore the paper sheet width to `1040 px`.
+
+## Installation
+
+### From Obsidian Community Plugins
+1. Open **Settings → Community plugins → Browse**.
+2. Search for **Safari Paper Reader**.
+3. Click **Install**, then **Enable**.
+
+### Manual installation
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/jqlong17/obsidian-safari-paper-reader/releases/latest).
+2. Place them in `<vault>/.obsidian/plugins/safari-paper-reader/`.
+3. Reload Obsidian and enable **Safari Paper Reader** in **Settings → Community plugins**.
+
+## Development
+
+```bash
+npm install
+npm run build
+```
+
+## License
+
+MIT © Ruska R
