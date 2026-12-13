@@ -469,17 +469,18 @@ body.spr-enabled .spr-spread-table-wrap::-webkit-scrollbar {
   background-color: transparent;
 }
 
-/* Hover-reveal slim macOS scrollbar only when a table genuinely overflows horizontally */
+/* Visible slim macOS scrollbar only when a table genuinely overflows horizontally */
 body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap) {
-  padding-bottom: 2px;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
 }
 
 body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
-  height: 6px;
+  height: 7px;
 }
 
 body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
-  background-color: transparent;
+  background-color: var(--spr-scrollbar);
   border-radius: 99px;
   border: 1.5px solid transparent;
   background-clip: content-box;
@@ -487,29 +488,12 @@ body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spre
 }
 
 body.spr-enabled .spr-table-shell.is-overflowing:hover > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
-  background-color: var(--spr-scrollbar);
-}
-
-body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb:hover {
   background-color: var(--spr-scrollbar-hover);
 }
 
-/* Soft right-edge fade shadow indicating more columns are scrollable on the right */
-body.spr-enabled .spr-table-shell.has-scroll-right::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  right: 0;
-  bottom: 3px;
-  width: 26px;
-  pointer-events: none;
-  z-index: 4;
-  background: linear-gradient(to left, var(--spr-paper-bg) 0%, transparent 100%);
-  box-shadow: inset -12px 0 12px -12px var(--spr-table-fade-shadow);
-}
-
-body.spr-enabled .spr-export-paper .spr-table-shell.has-scroll-right::after {
+body.spr-enabled .spr-export-paper .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
   display: none;
+  height: 0;
 }
 
 body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table,
@@ -528,7 +512,6 @@ body.spr-enabled .spr-spread-sheet-body table {
   --spr-tbl-px: 12px;
   --spr-tbl-col1-min: 84px;
   box-sizing: border-box;
-  min-width: 100%;
   margin: 0;
   border-collapse: separate;
   border-spacing: 0;
@@ -552,9 +535,9 @@ body.spr-enabled .spr-spread-sheet-body table {
     --spr-tbl-col1-min: 72px;
   }
 
-  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-export-paper table tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-spread-sheet-body table tr:has(> :nth-child(4)) > :first-child {
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-export-paper table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child {
     max-width: 124px;
   }
 }
@@ -571,18 +554,21 @@ body.spr-enabled .spr-spread-sheet-body table {
     --spr-tbl-col1-min: 64px;
   }
 
-  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-export-paper table tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-spread-sheet-body table tr:has(> :nth-child(4)) > :first-child {
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-export-paper table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child {
     max-width: 108px;
   }
 }
 
+/* Auto-sized tables fill 100% when narrow, yet expand naturally for smooth horizontal scroll on wide 5+ col tables.
+   Yields 100% to Table Column Resizer when [data-column-widths] is present. */
 body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]),
-body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper > table,
-body.spr-enabled .spr-export-paper table,
-body.spr-enabled .spr-spread-sheet-body table {
-  width: 100%;
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper > table:not([data-column-widths]),
+body.spr-enabled .spr-export-paper table:not([data-column-widths]),
+body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) {
+  width: auto;
+  min-width: 100%;
 }
 
 body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody,
@@ -673,31 +659,6 @@ body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody 
 body.spr-enabled .spr-export-paper table > tbody > tr:last-child > td,
 body.spr-enabled .spr-spread-sheet-body table > tbody > tr:last-child > td {
   border-bottom: none;
-}
-
-/* Sticky first column when a 3+ column wide table scrolls horizontally */
-body.spr-enabled .spr-table-shell.has-sticky-col table > thead > tr > th:first-child,
-body.spr-enabled .spr-table-shell.has-sticky-col table > tbody > tr > td:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-}
-
-body.spr-enabled .spr-table-shell.has-sticky-col table > thead > tr > th:first-child {
-  background-color: var(--spr-table-th-bg);
-}
-
-body.spr-enabled .spr-table-shell.has-sticky-col table > tbody > tr > td:first-child {
-  background-color: var(--spr-table-first-col-bg);
-}
-
-body.spr-enabled .spr-table-shell.has-sticky-col table > tbody > tr:hover > td:first-child {
-  background-color: var(--spr-table-row-hover);
-}
-
-body.spr-enabled .spr-table-shell.has-sticky-col.has-scroll-left table > thead > tr > th:first-child,
-body.spr-enabled .spr-table-shell.has-sticky-col.has-scroll-left table > tbody > tr > td:first-child {
-  box-shadow: 4px 0 10px -4px var(--spr-table-sticky-shadow);
 }
 
 /* Lightweight borderless inline code inside dense table cells */

@@ -4,6 +4,14 @@ import { EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
 import type SafariPaperReaderPlugin from "./main";
 
 const SCROLLER_SELECTOR = ".spr-spread-table-wrap, .table-wrapper";
+const AUTO_COL_ATTR = "data-spr-auto-col";
+
+export function applySmartTableSizingInContainer(container: HTMLElement): void {
+  const tables = Array.from(container.querySelectorAll<HTMLTableElement>("table"));
+  for (const table of tables) {
+    applySmartColumnWidths(table);
+  }
+}
 
 export function syncTableScrollState(scroller: HTMLElement): void {
   const table = scroller.querySelector<HTMLTableElement>(":scope > table");
@@ -16,26 +24,12 @@ export function syncTableScrollState(scroller: HTMLElement): void {
 
   const maxScroll = scroller.scrollWidth - scroller.clientWidth;
   const isOverflowing = maxScroll > 3;
-  const canScrollLeft = isOverflowing && scroller.scrollLeft > 2;
-  const canScrollRight = isOverflowing && scroller.scrollLeft < maxScroll - 2;
-
-  const colCount = countTableColumns(table);
-  // Pin the first column only when an overflowing table has 3+ columns and col 1 isn't too wide
-  let enableSticky = false;
-  if (isOverflowing && colCount >= 3) {
-    const firstCell = table.querySelector<HTMLElement>("thead th:first-child, tbody td:first-child");
-    const firstColW = firstCell ? firstCell.getBoundingClientRect().width : 0;
-    enableSticky = firstColW > 0 && firstColW <= scroller.clientWidth * 0.42;
-  }
 
   shell.toggleClass("is-overflowing", isOverflowing);
-  shell.toggleClass("has-scroll-left", canScrollLeft);
-  shell.toggleClass("has-scroll-right", canScrollRight);
-  shell.toggleClass("has-sticky-col", enableSticky);
 }
 
 export function enhanceTablesInContainer(container: HTMLElement): void {
-  // Ensure Reading View .el-table > table always has an inner .table-wrapper scroller so .el-table acts as the non-scrolling shell
+  // Ensure Reading View .el-table > table always has an inner .table-wrapper scroller
   const bareReadingTables = Array.from(container.querySelectorAll<HTMLTableElement>(".el-table > table"));
   for (const table of bareReadingTables) {
     const parent = table.parentElement;
@@ -45,6 +39,8 @@ export function enhanceTablesInContainer(container: HTMLElement): void {
     parent.insertBefore(scroller, table);
     scroller.appendChild(table);
   }
+
+  applySmartTableSizingInContainer(container);
 
   const scrollers = Array.from(container.querySelectorAll<HTMLElement>(SCROLLER_SELECTOR));
   if (scrollers.length === 0) return;
@@ -65,6 +61,110 @@ export function enhanceTablesInContainer(container: HTMLElement): void {
   });
 }
 
+function applySmartColumnWidths(table: HTMLTableElement): void {
+  // Yield 100% control whenever Table Column Resizer (or another plugin) manages explicit column widths
+  if (table.hasAttribute("data-column-widths")) {
+    clearAutoColumnStyles(table);
+    return;
+  }
+
+  const headRow = table.tHead?.rows[0] ?? null;
+  const bodyRows = Array.from(table.tBodies[0]?.rows ?? []);
+  const colCount = headRow?.cells.length ?? bodyRows[0]?.cells.length ?? 0;
+
+  if (colCount < 3) {
+    clearAutoColumnStyles(table);
+    return;
+  }
+
+  const sampleRows = bodyRows.slice(0, 32);
+
+  for (let colIdx = 0; colIdx < colCount; colIdx++) {
+    const th = headRow?.cells[colIdx] as HTMLElement | undefined;
+    const headerCh = th ? measureVisualCh(th.textContent ?? "") : 0;
+
+    const lengths: number[] = [];
+    for (const row of sampleRows) {
+      const td = row.cells[colIdx];
+      if (!td) continue;
+      lengths.push(measureVisualCh(td.textContent ?? ""));
+    }
+
+    lengths.sort((a, b) => a - b);
+    const maxCellCh = lengths.length > 0 ? lengths[lengths.length - 1] : 0;
+    const p75CellCh =
+      lengths.length > 0 ? lengths[Math.min(lengths.length - 1, Math.floor(lengths.length * 0.75))] : 0;
+
+    // Short numeric / metric / badge columns (e.g. "图文", "19,306", "8.5%", "50s") never break mid-token
+    const isCompactTokenCol = maxCellCh > 0 && maxCellCh <= 10 && headerCh <= 12;
+
+    let minW = 0;
+    let nowrapBody = false;
+
+    if (isCompactTokenCol) {
+      const refCh = Math.max(headerCh, maxCellCh);
+      minW = Math.round(Math.max(54, Math.min(116, refCh * 7.8 + 24)));
+      nowrapBody = true;
+    } else if (colCount >= 5) {
+      // Wide multi-column tables (5+ cols): enforce readability floors so prose columns never become 3-char vertical noodles
+      if (p75CellCh >= 28 || maxCellCh >= 48) {
+        minW = 220;
+      } else if (p75CellCh >= 16 || maxCellCh >= 26) {
+        minW = 160;
+      } else {
+        const refCh = Math.max(headerCh, p75CellCh);
+        minW = Math.round(Math.max(88, Math.min(144, refCh * 7.6 + 24)));
+      }
+    }
+
+    if (th) {
+      if (minW > 0) {
+        th.style.minWidth = `${minW}px`;
+        th.setAttribute(AUTO_COL_ATTR, "1");
+      } else if (th.getAttribute(AUTO_COL_ATTR) === "1") {
+        th.style.removeProperty("min-width");
+        th.removeAttribute(AUTO_COL_ATTR);
+      }
+    }
+
+    for (const row of bodyRows) {
+      const td = row.cells[colIdx] as HTMLElement | undefined;
+      if (!td) continue;
+      if (minW > 0 || nowrapBody) {
+        if (minW > 0) td.style.minWidth = `${minW}px`;
+        if (nowrapBody) {
+          td.style.whiteSpace = "nowrap";
+        } else {
+          td.style.removeProperty("white-space");
+        }
+        td.setAttribute(AUTO_COL_ATTR, "1");
+      } else if (td.getAttribute(AUTO_COL_ATTR) === "1") {
+        td.style.removeProperty("min-width");
+        td.style.removeProperty("white-space");
+        td.removeAttribute(AUTO_COL_ATTR);
+      }
+    }
+  }
+}
+
+function clearAutoColumnStyles(table: HTMLTableElement): void {
+  const marked = Array.from(table.querySelectorAll<HTMLElement>(`[${AUTO_COL_ATTR}="1"]`));
+  for (const cell of marked) {
+    cell.style.removeProperty("min-width");
+    cell.style.removeProperty("white-space");
+    cell.removeAttribute(AUTO_COL_ATTR);
+  }
+}
+
+function measureVisualCh(raw: string): number {
+  const text = raw.replace(/\s+/g, " ").trim();
+  let ch = 0;
+  for (const c of text) {
+    ch += /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(c) ? 1.9 : 1;
+  }
+  return ch;
+}
+
 function resolveTableShell(scroller: HTMLElement): HTMLElement | null {
   const parent = scroller.parentElement;
   if (!parent) return null;
@@ -72,15 +172,6 @@ function resolveTableShell(scroller: HTMLElement): HTMLElement | null {
     return parent;
   }
   return null;
-}
-
-function countTableColumns(table: HTMLTableElement): number {
-  const headRow = table.tHead?.rows[0];
-  if (headRow && headRow.cells.length > 0) {
-    return headRow.cells.length;
-  }
-  const bodyRow = table.tBodies[0]?.rows[0];
-  return bodyRow ? bodyRow.cells.length : 0;
 }
 
 export function createTableLivePreviewSyncExtension(plugin: SafariPaperReaderPlugin): Extension {
@@ -124,20 +215,6 @@ export class TableOverflowController {
 
   constructor(plugin: SafariPaperReaderPlugin) {
     this.plugin = plugin;
-
-    // Single delegated passive scroll listener tracks horizontal scroll across Reading, Live Preview, and Two-Page views
-    this.plugin.registerDomEvent(
-      window,
-      "scroll",
-      (e: Event) => {
-        if (!this.plugin.settings.enabled) return;
-        const target = e.target;
-        if (target instanceof HTMLElement && target.matches(SCROLLER_SELECTOR)) {
-          syncTableScrollState(target);
-        }
-      },
-      true
-    );
 
     this.plugin.registerDomEvent(window, "resize", () => {
       if (!this.plugin.settings.enabled) return;

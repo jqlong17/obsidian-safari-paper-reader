@@ -2,6 +2,13 @@
 
 All notable changes to **Safari Paper Reader** are documented in this file.
 
+## [1.1.1] - 2026-12-13
+
+### Fixed
+- **Wide-table column sizing & horizontal scrolling**: Added content-aware minimum column widths (CJK/ASCII visual-width estimation) for auto-sized tables so short numeric/badge columns never break mid-number (e.g. `19,306`) and prose columns in 5+ column tables keep a readable minimum width instead of collapsing into narrow vertical strips.
+- **Full compatibility with `Table Column Resizer`**: Removed conflicting `position: sticky` first-column rules and right-edge fade overlay that overlapped headers when `Table Column Resizer` was active; auto-sizing yields 100% control whenever `[data-column-widths]` is present.
+- **Clean horizontal scrollbar for overflowing tables**: Displays a slim `7px` macOS-style horizontal scrollbar only when a table genuinely overflows horizontally, across Reading View, Live Preview, and Two-Page Continuous View.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

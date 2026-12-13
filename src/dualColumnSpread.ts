@@ -1,6 +1,6 @@
 import { Component, Keymap, MarkdownRenderer, MarkdownView, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type SafariPaperReaderPlugin from "./main";
-import { enhanceTablesInContainer } from "./tableEnhancer";
+import { applySmartTableSizingInContainer, enhanceTablesInContainer } from "./tableEnhancer";
 import { enhanceTreeBlocksInContainer } from "./treeBlockRenderer";
 
 interface LeafActionMount {
@@ -511,6 +511,9 @@ export class DualColumnSpreadManager {
         shell.appendChild(scroller);
       }
     }
+
+    // Apply content-aware min column widths before measuring pagination heights
+    applySmartTableSizingInContainer(container);
   }
 
   private paginateMeasuredBlocks(measureEl: HTMLElement, pageBudget: number): HTMLElement[][] {
