@@ -1,6 +1,7 @@
 import { Component, MarkdownRenderer, Notice, TFile } from "obsidian";
 import { toBlob } from "html-to-image";
 import type SafariPaperReaderPlugin from "./main";
+import { enhanceTreeBlocksInContainer } from "./treeBlockRenderer";
 
 interface SaveFilePickerWindow extends Window {
   showSaveFilePicker?: (options?: {
@@ -63,6 +64,10 @@ export async function exportNoteAsPng(
       file.path,
       component
     );
+
+    if (plugin.settings.beautifyTreeBlocks) {
+      enhanceTreeBlocksInContainer(paperEl);
+    }
 
     // Wait for fonts, Mermaid/KaTeX microtasks, and image decoding
     await document.fonts.ready;

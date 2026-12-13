@@ -1,12 +1,19 @@
 import type SafariPaperReaderPlugin from "./main";
 import { DEFAULT_SETTINGS } from "./settings";
 
-const MIN_WIDTH = 560;
-const MAX_WIDTH = 1800;
+const SINGLE_MIN_WIDTH = 560;
+const SINGLE_MAX_WIDTH = 1800;
+const SPREAD_MIN_WIDTH = 800;
+const SPREAD_MAX_WIDTH = 2200;
+const SPREAD_COL_GAP = 16;
 const EDGE_HIT_PX = 9;
 
+type ResizeMode = "single" | "spread";
+
 interface PaperEdgeHit {
-  sheet: HTMLElement;
+  mode: ResizeMode;
+  target: HTMLElement;
+  overlayEl: HTMLElement | null;
   viewContent: HTMLElement;
   viewRect: DOMRect;
   rect: DOMRect;
@@ -14,11 +21,16 @@ interface PaperEdgeHit {
 }
 
 interface DragState {
+  mode: ResizeMode;
   side: "left" | "right";
   startX: number;
   startWidth: number;
-  sheet: HTMLElement;
+  target: HTMLElement;
+  overlayEl: HTMLElement | null;
   viewContent: HTMLElement;
+  pendingClientX: number;
+  pendingClientY: number;
+  rafId: number | null;
 }
 
 export class PaperEdgeResizer {
@@ -49,6 +61,10 @@ export class PaperEdgeResizer {
   }
 
   destroy(): void {
+    if (this.dragging?.rafId !== null && this.dragging?.rafId !== undefined) {
+      window.cancelAnimationFrame(this.dragging.rafId);
+    }
+    this.dragging = null;
     if (this.badgeTimer !== null) {
       window.clearTimeout(this.badgeTimer);
       this.badgeTimer = null;
@@ -76,6 +92,31 @@ export class PaperEdgeResizer {
     const viewRect = viewContent.getBoundingClientRect();
     if (clientY < viewRect.top || clientY > viewRect.bottom) return null;
 
+    // Two-page continuous reading mode: drag either outer edge of .spr-spread-rows to resize both sheets together
+    if (leafContent.hasClass("spr-spread-active")) {
+      const overlayEl = viewContent.querySelector<HTMLElement>(":scope > .spr-spread-overlay");
+      const rowsEl = overlayEl?.querySelector<HTMLElement>(":scope > .spr-spread-rows");
+      if (!overlayEl || !rowsEl) return null;
+
+      const rect = rowsEl.getBoundingClientRect();
+      if (rect.width < 240 || rect.height < 40) return null;
+      if (
+        clientY < Math.max(viewRect.top, rect.top) ||
+        clientY > Math.min(viewRect.bottom, rect.bottom)
+      ) {
+        return null;
+      }
+
+      if (Math.abs(clientX - rect.left) <= EDGE_HIT_PX) {
+        return { mode: "spread", target: rowsEl, overlayEl, viewContent, viewRect, rect, side: "left" };
+      }
+      if (Math.abs(clientX - rect.right) <= EDGE_HIT_PX) {
+        return { mode: "spread", target: rowsEl, overlayEl, viewContent, viewRect, rect, side: "right" };
+      }
+      return null;
+    }
+
+    // Single-page paper mode
     const candidates = [
       viewContent.querySelector<HTMLElement>(
         ":scope > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer"
@@ -99,13 +140,22 @@ export class PaperEdgeResizer {
       }
 
       if (Math.abs(clientX - rect.left) <= EDGE_HIT_PX) {
-        return { sheet, viewContent, viewRect, rect, side: "left" };
+        return { mode: "single", target: sheet, overlayEl: null, viewContent, viewRect, rect, side: "left" };
       }
       if (Math.abs(clientX - rect.right) <= EDGE_HIT_PX) {
-        return { sheet, viewContent, viewRect, rect, side: "right" };
+        return { mode: "single", target: sheet, overlayEl: null, viewContent, viewRect, rect, side: "right" };
       }
     }
     return null;
+  }
+
+  private formatBadgeText(mode: ResizeMode, totalWidth: number, isReset = false, isTwoCol = true): string {
+    const suffix = isReset ? " · Reset" : "";
+    if (mode === "spread" && isTwoCol) {
+      const perSheet = Math.floor((totalWidth - SPREAD_COL_GAP) / 2);
+      return `${totalWidth} px (${perSheet} × 2)${suffix}`;
+    }
+    return `${totalWidth} px${suffix}`;
   }
 
   private positionIndicator(
@@ -159,6 +209,47 @@ export class PaperEdgeResizer {
     this.badge.removeClass("is-visible");
   }
 
+  private flushDragFrame(): void {
+    const drag = this.dragging;
+    if (!drag) return;
+    drag.rafId = null;
+
+    const { mode, side, startX, startWidth, target, overlayEl, viewContent, pendingClientX, pendingClientY } = drag;
+    const viewRect = viewContent.getBoundingClientRect();
+    const delta = side === "right" ? pendingClientX - startX : startX - pendingClientX;
+
+    if (mode === "spread") {
+      const maxAllowed = Math.min(SPREAD_MAX_WIDTH, Math.max(SPREAD_MIN_WIDTH, Math.floor(viewRect.width - 32)));
+      const nextWidth = Math.round(Math.max(SPREAD_MIN_WIDTH, Math.min(maxAllowed, startWidth + 2 * delta)));
+
+      this.plugin.settings.spreadMaxWidth = nextWidth;
+      document.body.style.setProperty("--spr-spread-max-width", `${nextWidth}px`);
+
+      // Keep inner horizontal sheet padding smoothly proportional during live drag (matches post-drop pagination)
+      if (overlayEl) {
+        const sheetW = Math.floor((nextWidth - SPREAD_COL_GAP) / 2);
+        const sheetPadX = Math.round(Math.max(22, Math.min(42, sheetW * 0.064)));
+        overlayEl.style.setProperty("--spr-sheet-pad-x", `${sheetPadX}px`);
+      }
+
+      const rect = target.getBoundingClientRect();
+      const isTwoCol = !target.querySelector(".spr-spread-row.is-single");
+      this.positionIndicator(viewRect, rect, side, true);
+      this.showBadge(this.formatBadgeText("spread", nextWidth, false, isTwoCol), pendingClientX, pendingClientY);
+    } else {
+      const maxAllowed = Math.min(SINGLE_MAX_WIDTH, Math.max(SINGLE_MIN_WIDTH, Math.floor(viewRect.width - 28)));
+      const nextWidth = Math.round(Math.max(SINGLE_MIN_WIDTH, Math.min(maxAllowed, startWidth + 2 * delta)));
+
+      this.plugin.settings.paperWidth = nextWidth;
+      document.body.style.setProperty("--spr-paper-width", `${nextWidth}px`);
+      this.onWidthLiveChange();
+
+      const rect = target.getBoundingClientRect();
+      this.positionIndicator(viewRect, rect, side, true);
+      this.showBadge(this.formatBadgeText("single", nextWidth), pendingClientX, pendingClientY);
+    }
+  }
+
   private handlePointerMove(e: PointerEvent): void {
     if (!this.isActive()) {
       if (this.hovered) {
@@ -171,19 +262,12 @@ export class PaperEdgeResizer {
 
     if (this.dragging) {
       e.preventDefault();
-      const { side, startX, startWidth, sheet, viewContent } = this.dragging;
-      const viewRect = viewContent.getBoundingClientRect();
-      const maxAllowed = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.floor(viewRect.width - 28)));
-      const delta = side === "right" ? e.clientX - startX : startX - e.clientX;
-      const nextWidth = Math.round(Math.max(MIN_WIDTH, Math.min(maxAllowed, startWidth + 2 * delta)));
-
-      this.plugin.settings.paperWidth = nextWidth;
-      this.plugin.applyCssVariables();
-      this.onWidthLiveChange();
-
-      const rect = sheet.getBoundingClientRect();
-      this.positionIndicator(viewRect, rect, side, true);
-      this.showBadge(`${nextWidth} px`, e.clientX, e.clientY);
+      this.dragging.pendingClientX = e.clientX;
+      this.dragging.pendingClientY = e.clientY;
+      // Coalesce high-frequency pointer events to 1 CSS-var update per display frame for butter-smooth 60/120fps drag
+      if (this.dragging.rafId === null) {
+        this.dragging.rafId = window.requestAnimationFrame(() => this.flushDragFrame());
+      }
       return;
     }
 
@@ -207,20 +291,30 @@ export class PaperEdgeResizer {
     e.stopPropagation();
 
     this.dragging = {
+      mode: hit.mode,
       side: hit.side,
       startX: e.clientX,
       startWidth: hit.rect.width,
-      sheet: hit.sheet,
-      viewContent: hit.viewContent
+      target: hit.target,
+      overlayEl: hit.overlayEl,
+      viewContent: hit.viewContent,
+      pendingClientX: e.clientX,
+      pendingClientY: e.clientY,
+      rafId: null
     };
 
     document.body.addClass("spr-paper-resizing");
     this.positionIndicator(hit.viewRect, hit.rect, hit.side, true);
-    this.showBadge(`${Math.round(hit.rect.width)} px`, e.clientX, e.clientY);
+    const isTwoCol = hit.mode !== "spread" || !hit.target.querySelector(".spr-spread-row.is-single");
+    this.showBadge(this.formatBadgeText(hit.mode, Math.round(hit.rect.width), false, isTwoCol), e.clientX, e.clientY);
   }
 
   private async handlePointerUp(): Promise<void> {
     if (!this.dragging) return;
+    if (this.dragging.rafId !== null) {
+      window.cancelAnimationFrame(this.dragging.rafId);
+      this.flushDragFrame();
+    }
     this.dragging = null;
     document.body.removeClass("spr-paper-resizing", "spr-paper-edge-hover");
     this.positionIndicator(null, null, null, false);
@@ -236,10 +330,26 @@ export class PaperEdgeResizer {
     e.preventDefault();
     e.stopPropagation();
 
-    this.plugin.settings.paperWidth = DEFAULT_SETTINGS.paperWidth;
-    await this.plugin.saveSettings();
-    this.onWidthLiveChange();
-    this.showBadge(`${DEFAULT_SETTINGS.paperWidth} px · Reset`, e.clientX, e.clientY, 900);
+    if (hit.mode === "spread") {
+      this.plugin.settings.spreadMaxWidth = DEFAULT_SETTINGS.spreadMaxWidth;
+      await this.plugin.saveSettings();
+      this.showBadge(
+        this.formatBadgeText("spread", DEFAULT_SETTINGS.spreadMaxWidth, true),
+        e.clientX,
+        e.clientY,
+        900
+      );
+    } else {
+      this.plugin.settings.paperWidth = DEFAULT_SETTINGS.paperWidth;
+      await this.plugin.saveSettings();
+      this.onWidthLiveChange();
+      this.showBadge(
+        this.formatBadgeText("single", DEFAULT_SETTINGS.paperWidth, true),
+        e.clientX,
+        e.clientY,
+        900
+      );
+    }
   }
 
   private handleScroll(): void {

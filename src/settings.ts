@@ -13,7 +13,10 @@ export interface SafariPaperReaderSettings {
   smartHideInlineTitle: boolean;
   hidePropertiesInDocument: boolean;
   hideStatusBar: boolean;
+  beautifyTreeBlocks: boolean;
   enableEdgeResize: boolean;
+  showSpreadButton: boolean;
+  spreadMaxWidth: number;
   showOutlineButton: boolean;
   outlineOpen: boolean;
   exportIncludeDeskFrame: boolean;
@@ -30,7 +33,10 @@ export const DEFAULT_SETTINGS: SafariPaperReaderSettings = {
   smartHideInlineTitle: true,
   hidePropertiesInDocument: true,
   hideStatusBar: true,
+  beautifyTreeBlocks: true,
   enableEdgeResize: true,
+  showSpreadButton: true,
+  spreadMaxWidth: 1480,
   showOutlineButton: false,
   outlineOpen: true,
   exportIncludeDeskFrame: true,
@@ -117,6 +123,32 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
           })
       );
 
+    new Setting(containerEl)
+      .setName("Two-page reading button")
+      .setDesc("Show a two-page continuous reading toggle button in the note header bar for long-form articles.")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.showSpreadButton)
+          .onChange(async (value) => {
+            this.plugin.settings.showSpreadButton = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Two-page row max width")
+      .setDesc("Maximum combined width of the side-by-side paper sheets in pixels. You can also drag the outer left or right edge directly (double-click to reset).")
+      .addSlider((slider) =>
+        slider
+          .setLimits(800, 2200, 20)
+          .setValue(this.plugin.settings.spreadMaxWidth)
+          .setDynamicTooltip()
+          .onChange(async (value) => {
+            this.plugin.settings.spreadMaxWidth = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
     new Setting(containerEl).setName("Typography").setHeading();
 
     new Setting(containerEl)
@@ -181,6 +213,18 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.hideStatusBar)
           .onChange(async (value) => {
             this.plugin.settings.hideStatusBar = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Structured tree code blocks")
+      .setDesc("Render ASCII/Unicode directory and architecture tree code blocks as crisp editorial cards with continuous guide lines and aligned notes.")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.beautifyTreeBlocks)
+          .onChange(async (value) => {
+            this.plugin.settings.beautifyTreeBlocks = value;
             await this.plugin.saveSettings();
           })
       );

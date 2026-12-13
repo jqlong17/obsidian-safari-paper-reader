@@ -1,7 +1,18 @@
 import { MarkdownView, Plugin, TFile } from "obsidian";
+import { DualColumnSpreadManager } from "./dualColumnSpread";
 import { OutlinePopoverManager } from "./outlinePopover";
 import { PaperEdgeResizer } from "./paperResizer";
 import { exportNoteAsPng } from "./pngExporter";
+import {
+  TableOverflowController,
+  createTableLivePreviewSyncExtension,
+  enhanceTablesInContainer
+} from "./tableEnhancer";
+import { enhanceTreeBlocksInContainer } from "./treeBlockRenderer";
+import {
+  createTreeLivePreviewExtension,
+  refreshAllLivePreviewTreeWidgets
+} from "./treeLivePreview";
 import {
   DEFAULT_SETTINGS,
   SafariPaperReaderSettingTab,
@@ -12,11 +23,15 @@ export default class SafariPaperReaderPlugin extends Plugin {
   settings: SafariPaperReaderSettings = { ...DEFAULT_SETTINGS };
   private resizer: PaperEdgeResizer | null = null;
   private outlineManager: OutlinePopoverManager | null = null;
+  private spreadManager: DualColumnSpreadManager | null = null;
+  private tableController: TableOverflowController | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
 
     this.outlineManager = new OutlinePopoverManager(this);
+    this.spreadManager = new DualColumnSpreadManager(this);
+    this.tableController = new TableOverflowController(this);
     this.resizer = new PaperEdgeResizer(this, () => {
       this.outlineManager?.repositionAll();
     });
@@ -41,10 +56,22 @@ export default class SafariPaperReaderPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "toggle-dual-column-spread",
+      name: "Toggle two-page continuous view",
+      callback: () => {
+        this.spreadManager?.toggleActiveLeaf();
+      }
+    });
+
+    this.addCommand({
       id: "reset-paper-width",
       name: "Reset paper width",
       callback: async () => {
-        this.settings.paperWidth = DEFAULT_SETTINGS.paperWidth;
+        if (this.spreadManager?.isActiveLeafInSpread()) {
+          this.settings.spreadMaxWidth = DEFAULT_SETTINGS.spreadMaxWidth;
+        } else {
+          this.settings.paperWidth = DEFAULT_SETTINGS.paperWidth;
+        }
         await this.saveSettings();
         this.outlineManager?.repositionAll();
       }
@@ -92,6 +119,23 @@ export default class SafariPaperReaderPlugin extends Plugin {
     this.registerEvent(
       this.app.metadataCache.on("changed", () => this.refreshLeafStates())
     );
+    this.registerEvent(
+      this.app.vault.on("modify", (file) => {
+        if (file instanceof TFile && file.extension === "md") {
+          this.spreadManager?.refreshFile(file);
+        }
+      })
+    );
+
+    // Non-destructively enhance ASCII/Unicode tree code blocks and wide tables across Reading View, Two-Page View, and PNG export
+    this.registerMarkdownPostProcessor((el) => {
+      enhanceTreeBlocksInContainer(el);
+      enhanceTablesInContainer(el);
+    });
+
+    // Enhance ASCII/Unicode tree code blocks and wide table scroll states in Live Preview (CodeMirror 6)
+    this.registerEditorExtension(createTreeLivePreviewExtension(this));
+    this.registerEditorExtension(createTableLivePreviewSyncExtension(this));
 
     this.applyAll();
     this.app.workspace.onLayoutReady(() => {
@@ -106,16 +150,24 @@ export default class SafariPaperReaderPlugin extends Plugin {
     this.outlineManager?.destroy();
     this.outlineManager = null;
 
+    this.spreadManager?.destroy();
+    this.spreadManager = null;
+
+    this.tableController?.destroy();
+    this.tableController = null;
+
     document.body.removeClass(
       "spr-enabled",
       "spr-tone-warm",
       "spr-smart-inline-title",
       "spr-hide-properties",
-      "spr-hide-status-bar"
+      "spr-hide-status-bar",
+      "spr-tree-cards"
     );
 
     const vars = [
       "--spr-paper-width",
+      "--spr-spread-max-width",
       "--spr-paper-pad-x",
       "--spr-font-size",
       "--spr-line-height"
@@ -143,6 +195,7 @@ export default class SafariPaperReaderPlugin extends Plugin {
 
   applyCssVariables(): void {
     document.body.style.setProperty("--spr-paper-width", `${this.settings.paperWidth}px`);
+    document.body.style.setProperty("--spr-spread-max-width", `${this.settings.spreadMaxWidth}px`);
     document.body.style.setProperty("--spr-paper-pad-x", `${this.settings.paperPaddingX}px`);
     document.body.style.setProperty("--spr-font-size", `${this.settings.fontSize}px`);
     document.body.style.setProperty("--spr-line-height", `${this.settings.lineHeight}`);
@@ -155,9 +208,11 @@ export default class SafariPaperReaderPlugin extends Plugin {
     document.body.toggleClass("spr-smart-inline-title", s.enabled && s.smartHideInlineTitle);
     document.body.toggleClass("spr-hide-properties", s.enabled && s.hidePropertiesInDocument);
     document.body.toggleClass("spr-hide-status-bar", s.enabled && s.hideStatusBar);
+    document.body.toggleClass("spr-tree-cards", s.enabled && s.beautifyTreeBlocks);
 
     this.applyCssVariables();
     this.refreshLeafStates();
+    refreshAllLivePreviewTreeWidgets(this.app);
   }
 
   private refreshLeafStates(): void {
@@ -170,6 +225,8 @@ export default class SafariPaperReaderPlugin extends Plugin {
     });
 
     this.outlineManager?.syncAllLeaves();
+    this.spreadManager?.syncAllLeaves();
+    this.tableController?.syncAllVisible();
     window.requestAnimationFrame(() => {
       this.outlineManager?.repositionAll();
     });

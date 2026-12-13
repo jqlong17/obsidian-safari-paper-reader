@@ -1,25 +1,28 @@
 # Safari Paper Reader
 
-Transforms Obsidian Markdown notes into a **macOS Safari Reader–inspired floating paper sheet** over a matte desktop surface — complete with direct edge-drag width resizing, smart duplicate heading deduplication, optional floating outline card with live scroll tracking, and 2x Retina PNG export.
+Transforms Obsidian Markdown notes into a **macOS Safari Reader–inspired floating paper sheet** over a matte desktop surface — complete with two-page continuous vertical reading, direct edge-drag width resizing, structured tree cards, container-adaptive tables, smart duplicate heading deduplication, optional floating outline card, and 2x Retina PNG export.
 
 Designed as a standalone plugin that works cleanly on top of Obsidian's default theme (or alongside community themes) and can be toggled on or off anytime with a single command.
 
 ## Features
 
 - **Authentic Safari Reader floating paper sheet**: Matte `#E6E6E6` desktop surface (`#141414` in dark mode) with a crisp sharp-cornered (`0px`) white (`#FFFFFF` / `#202022`) or warm sepia paper sheet and soft multi-layer drop shadow in both **Live Preview** and **Reading View**.
-- **Direct edge-drag width resizing**: Hover over the left or right edge of the paper sheet and drag symmetrically in real time (`560px–1800px`) with a live pixel width pill. Double-click either edge to reset to default width. No cluttered status-bar slider required.
+- **Two-page continuous vertical reading mode**: Click the two-column icon in the note header (next to the Reading/Edit button) to read long articles as side-by-side discrete paper sheets with native vertical scrolling, symmetric top/bottom margins, resolution-adaptive sheet height (laptops to external 4K displays), orphan-heading protection, and smart list/table pagination (with repeated `<thead>`).
+- **Direct edge-drag width resizing (single & two-page)**: Hover over the outer left or right edge of the paper sheet (or two-page row) and drag symmetrically in real time (`560px–1800px` single-page, `800px–2200px` two-page) with a live pixel width pill. Double-click either edge to reset to default width.
+- **Structured tree code block cards**: Automatically renders ASCII/Unicode directory and architecture tree code blocks (`├──` / `└──`) as crisp editorial cards with continuous `1px` rounded guide lines, aligned notes, and hover `Raw`/`Edit` + `Copy` controls across Live Preview, Reading View, Two-Page View, and PNG export.
+- **Container-adaptive tables with sticky first column**: Sharp `0px` tables with crisp vertical dividers, automatic density scaling for wide vs. two-page narrow sheets, top-aligned cells, lightweight inline code, right-edge scroll fade indicator, sticky first column on overflowing 3+ column tables, and hover-reveal slim scrollbars.
 - **Smart duplicate inline title hiding**: Automatically hides Obsidian's file-name inline title when a note already contains a level-1 `# H1` heading, while keeping the inline title visible for quick notes without a level-1 heading.
 - **1:1 Retina PNG export (`Export to PNG...`)**: Adds **Export to PNG...** right below **Export to PDF** in the note's `···` menu (and Command Palette). Renders the complete note offscreen at 1x / 2x (Retina) / 3x resolution with embedded local images inlined and optional matte desk frame + paper shadow.
 - **Distraction-free reading chrome**: Optional toggles to hide the in-document properties block and bottom-right status bar while paper mode is active.
 - **Optional floating outline card**: Disabled by default so you can keep using Obsidian's built-in sidebar outline; enable it in settings for a flush top-aligned, stationary-toggle outline card with real-time scroll spy.
-- **Clean Apple typography & tables**: `SF Pro Text` / `PingFang SC` stack, `1.85` reading line height, sharp `0px` tables without redundant scrollbars (fully compatible with **Table Column Resizer**), `4px` inner cards and code blocks, soft list markers, and slim macOS-style scrollbars.
 
 ## Commands
 
 - **Toggle paper reader mode**: Quickly turn Safari Paper Reader on or off.
+- **Toggle two-page continuous view**: Switch the active note between single-page and two-page continuous paper sheets.
 - **Export current note to PNG**: Export the active note as a high-resolution PNG image.
 - **Toggle outline popover**: Open or close the optional floating outline card for the active note.
-- **Reset paper width**: Restore the paper sheet width to `1040 px`.
+- **Reset paper width**: Restore the paper width (`1040 px` in single-page mode, `1480 px` in two-page mode).
 
 ## Installation
 

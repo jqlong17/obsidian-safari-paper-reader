@@ -1,9 +1,9 @@
 {
   "id": "safari-paper-reader",
   "name": "Safari Paper Reader",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minAppVersion": "1.5.0",
-  "description": "Transforms Markdown notes into a Safari Reader-inspired floating paper sheet with edge-drag resizing, smart heading deduplication, and 2x Retina PNG export.",
+  "description": "Safari Reader-inspired floating paper sheet with two-page continuous reading, edge-drag resizing, structured tree cards, adaptive tables, and 2x Retina PNG export.",
   "author": "Ruska R",
   "authorUrl": "https://github.com/jqlong17",
   "fundingUrl": "https://ko-fi.com/pobbot",
