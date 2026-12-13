@@ -1,4 +1,4 @@
-import { Component, MarkdownRenderer, Notice, TFile } from "obsidian";
+import { Component, MarkdownRenderer, Notice, TFile, requestUrl } from "obsidian";
 import { toBlob } from "html-to-image";
 import type SafariPaperReaderPlugin from "./main";
 import { enhanceTreeBlocksInContainer } from "./treeBlockRenderer";
@@ -148,7 +148,7 @@ async function imageToDataUrl(img: HTMLImageElement): Promise<string | null> {
   // Prefer direct canvas draw for already-decoded local app:// images
   if (img.naturalWidth > 0 && img.naturalHeight > 0) {
     try {
-      const canvas = document.createElement("canvas");
+      const canvas = createEl("canvas");
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext("2d");
@@ -157,21 +157,28 @@ async function imageToDataUrl(img: HTMLImageElement): Promise<string | null> {
         return canvas.toDataURL("image/png");
       }
     } catch {
-      // Fall through to fetch
+      // Fall through to requestUrl
     }
   }
 
+  if (!/^https?:\/\//i.test(img.src)) {
+    return null;
+  }
+
   try {
-    const resp = await fetch(img.src);
-    if (!resp.ok) return null;
-    const blob = await resp.blob();
-    return await new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () =>
-        resolve(typeof reader.result === "string" ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
+    const resp = await requestUrl({ url: img.src });
+    if (resp.status < 200 || resp.status >= 300) return null;
+    const contentType =
+      resp.headers["content-type"] ||
+      resp.headers["Content-Type"] ||
+      "image/png";
+    const bytes = new Uint8Array(resp.arrayBuffer);
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return `data:${contentType};base64,${window.btoa(binary)}`;
   } catch {
     return null;
   }

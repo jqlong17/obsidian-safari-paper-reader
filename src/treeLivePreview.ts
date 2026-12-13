@@ -53,8 +53,7 @@ class TreeBlockWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const hostEl = document.createElement("div");
-    hostEl.className = "spr-tree-host spr-tree-cm-widget";
+    const hostEl = createDiv({ cls: "spr-tree-host spr-tree-cm-widget" });
 
     const enterEditMode = () => {
       const targetPos = Math.min(view.state.doc.length, Math.min(this.to, this.from + 4));

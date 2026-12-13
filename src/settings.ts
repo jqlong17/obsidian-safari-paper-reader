@@ -76,7 +76,6 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
         slider
           .setLimits(600, 1680, 20)
           .setValue(this.plugin.settings.paperWidth)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.paperWidth = value;
             await this.plugin.saveSettings();
@@ -90,7 +89,6 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
         slider
           .setLimits(24, 84, 4)
           .setValue(this.plugin.settings.paperPaddingX)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.paperPaddingX = value;
             await this.plugin.saveSettings();
@@ -142,7 +140,6 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
         slider
           .setLimits(800, 2200, 20)
           .setValue(this.plugin.settings.spreadMaxWidth)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.spreadMaxWidth = value;
             await this.plugin.saveSettings();
@@ -158,7 +155,6 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
         slider
           .setLimits(13, 21, 0.5)
           .setValue(this.plugin.settings.fontSize)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.fontSize = value;
             await this.plugin.saveSettings();
@@ -172,7 +168,6 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
         slider
           .setLimits(1.45, 2.2, 0.05)
           .setValue(this.plugin.settings.lineHeight)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.lineHeight = value;
             await this.plugin.saveSettings();

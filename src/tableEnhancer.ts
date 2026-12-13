@@ -34,8 +34,7 @@ export function enhanceTablesInContainer(container: HTMLElement): void {
   for (const table of bareReadingTables) {
     const parent = table.parentElement;
     if (!parent || parent.closest(".cm-table-widget")) continue;
-    const scroller = document.createElement("div");
-    scroller.className = "table-wrapper";
+    const scroller = createDiv({ cls: "table-wrapper" });
     parent.insertBefore(scroller, table);
     scroller.appendChild(table);
   }
@@ -119,10 +118,10 @@ function applySmartColumnWidths(table: HTMLTableElement): void {
 
     if (th) {
       if (minW > 0) {
-        th.style.minWidth = `${minW}px`;
+        th.setCssProps({ "min-width": `${minW}px` });
         th.setAttribute(AUTO_COL_ATTR, "1");
       } else if (th.getAttribute(AUTO_COL_ATTR) === "1") {
-        th.style.removeProperty("min-width");
+        th.setCssProps({ "min-width": "" });
         th.removeAttribute(AUTO_COL_ATTR);
       }
     }
@@ -131,16 +130,12 @@ function applySmartColumnWidths(table: HTMLTableElement): void {
       const td = row.cells[colIdx] as HTMLElement | undefined;
       if (!td) continue;
       if (minW > 0 || nowrapBody) {
-        if (minW > 0) td.style.minWidth = `${minW}px`;
-        if (nowrapBody) {
-          td.style.whiteSpace = "nowrap";
-        } else {
-          td.style.removeProperty("white-space");
-        }
+        if (minW > 0) td.setCssProps({ "min-width": `${minW}px` });
+        td.toggleClass("spr-col-nowrap", nowrapBody);
         td.setAttribute(AUTO_COL_ATTR, "1");
       } else if (td.getAttribute(AUTO_COL_ATTR) === "1") {
-        td.style.removeProperty("min-width");
-        td.style.removeProperty("white-space");
+        td.setCssProps({ "min-width": "" });
+        td.removeClass("spr-col-nowrap");
         td.removeAttribute(AUTO_COL_ATTR);
       }
     }
@@ -150,8 +145,8 @@ function applySmartColumnWidths(table: HTMLTableElement): void {
 function clearAutoColumnStyles(table: HTMLTableElement): void {
   const marked = Array.from(table.querySelectorAll<HTMLElement>(`[${AUTO_COL_ATTR}="1"]`));
   for (const cell of marked) {
-    cell.style.removeProperty("min-width");
-    cell.style.removeProperty("white-space");
+    cell.setCssProps({ "min-width": "" });
+    cell.removeClass("spr-col-nowrap");
     cell.removeAttribute(AUTO_COL_ATTR);
   }
 }

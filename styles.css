@@ -1516,3 +1516,8 @@ body.spr-enabled.spr-tree-cards .spr-tree-fb-label {
 body.spr-enabled.spr-tree-cards .spr-tree-fb-comment {
   color: var(--text-muted);
 }
+
+/* Content-aware narrow/short table cells kept single-line without inline style assignment */
+body.spr-enabled .spr-col-nowrap {
+  white-space: nowrap;
+}

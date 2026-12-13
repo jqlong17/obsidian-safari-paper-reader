@@ -39,7 +39,7 @@ const CANDIDATE_LANGS = new Set([
 
 // Matches a branch line: optional ancestor guides (│, |, spaces) + branch token (├──, └──, +--, `--, etc.) + content
 const BRANCH_LINE_RE =
-  /^([│┃|\s]*)(├──|├─|└──|└─|┣━━|┣━|┗━━|┗━|╰──|╰─|├|└|\+--|\|--|`--|\\--)[─━\-]*\s*(.+)$/;
+  /^([│┃|\s]*)(├──|├─|└──|└─|┣━━|┣━|┗━━|┗━|╰──|╰─|├|└|\+--|\|--|`--|\\--)[─━-]*\s*(.+)$/;
 
 // Box-drawing characters that indicate a closed box diagram / flowchart rather than a tree
 const BOX_DIAGRAM_RE = /[┌┐┘╔╗╚╝═╦╩╬┼┬┴┤╭╮╯▲▼◄►]/;

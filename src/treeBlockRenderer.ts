@@ -15,7 +15,7 @@ export interface TreeCardRenderOptions {
 
 const PROCESSED_ATTR = "data-spr-tree-processed";
 const FALLBACK_BRANCH_RE =
-  /^([│┃|\s]*(?:├──|├─|└──|└─|┣━━|┣━|┗━━|┗━|╰──|╰─|├|└|\+--|\|--|`--|\\--)[─━\-]*\s*)(.*)$/;
+  /^([│┃|\s]*(?:├──|├─|└──|└─|┣━━|┣━|┗━━|┗━|╰──|╰─|├|└|\+--|\|--|`--|\\--)[─━-]*\s*)(.*)$/;
 const FALLBACK_COMMENT_RE = /^(.*?)(\s+#\s+.+)$/;
 
 export function enhanceTreeBlocksInContainer(container: HTMLElement): void {
@@ -40,22 +40,23 @@ export function enhanceTreeBlocksInContainer(container: HTMLElement): void {
     const parent = preEl.parentNode;
     if (!parent) continue;
 
-    const hostEl = document.createElement("div");
-    hostEl.className = parsed.kind === "tree" ? "spr-tree-host" : "spr-tree-host is-fallback";
+    const hostEl = createDiv({
+      cls: parsed.kind === "tree" ? "spr-tree-host" : "spr-tree-host is-fallback"
+    });
 
     const cardEl = renderTreeCardElement(parsed, raw, {
       onRawClick: () => hostEl.addClass("is-raw")
     });
     if (!cardEl) continue;
 
-    const rawWrapEl = document.createElement("div");
-    rawWrapEl.className = "spr-tree-raw";
+    const rawWrapEl = createDiv({ cls: "spr-tree-raw" });
 
-    const backBtn = document.createElement("button");
-    backBtn.type = "button";
-    backBtn.className = "spr-tree-btn spr-tree-back-btn";
-    backBtn.setAttribute("aria-label", "Switch back to tree view");
-    backBtn.textContent = "Tree";
+    const backBtn = rawWrapEl.createEl("button", {
+      type: "button",
+      cls: "spr-tree-btn spr-tree-back-btn",
+      text: "Tree",
+      attr: { "aria-label": "Switch back to tree view" }
+    });
     backBtn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -63,7 +64,6 @@ export function enhanceTreeBlocksInContainer(container: HTMLElement): void {
     });
 
     parent.insertBefore(hostEl, preEl);
-    rawWrapEl.appendChild(backBtn);
     rawWrapEl.appendChild(preEl);
     hostEl.appendChild(cardEl);
     hostEl.appendChild(rawWrapEl);
@@ -95,8 +95,7 @@ function buildTreeCard(
   raw: string,
   options: TreeCardRenderOptions
 ): HTMLDivElement {
-  const cardEl = document.createElement("div");
-  cardEl.className = "spr-tree-card";
+  const cardEl = createDiv({ cls: "spr-tree-card" });
 
   cardEl.appendChild(buildToolbar(raw, options));
 
@@ -109,28 +108,25 @@ function buildTreeCard(
 }
 
 function buildTreeSection(section: TreeSection, hasDividerAbove: boolean): HTMLDivElement {
-  const sectionEl = document.createElement("div");
-  sectionEl.className = hasDividerAbove ? "spr-tree-section has-top-divider" : "spr-tree-section";
+  const sectionEl = createDiv({
+    cls: hasDividerAbove ? "spr-tree-section has-top-divider" : "spr-tree-section"
+  });
 
   if (section.headerTitle) {
-    const headerEl = document.createElement("div");
-    headerEl.className = "spr-tree-header";
-
-    const titleEl = document.createElement("span");
-    titleEl.className = isCodeLikeText(section.headerTitle)
-      ? "spr-tree-root-title is-code"
-      : "spr-tree-root-title";
-    titleEl.textContent = section.headerTitle;
-    headerEl.appendChild(titleEl);
+    const headerEl = sectionEl.createDiv({ cls: "spr-tree-header" });
+    headerEl.createSpan({
+      cls: isCodeLikeText(section.headerTitle)
+        ? "spr-tree-root-title is-code"
+        : "spr-tree-root-title",
+      text: section.headerTitle
+    });
 
     if (section.headerMeta) {
-      const metaEl = document.createElement("span");
-      metaEl.className = "spr-tree-root-meta";
-      metaEl.textContent = section.headerMeta;
-      headerEl.appendChild(metaEl);
+      headerEl.createSpan({
+        cls: "spr-tree-root-meta",
+        text: section.headerMeta
+      });
     }
-
-    sectionEl.appendChild(headerEl);
   }
 
   const listEl = buildNodeList(section.nodes, true, Boolean(section.headerTitle));
@@ -144,157 +140,137 @@ function buildNodeList(
   isRootList: boolean,
   hasHeader: boolean
 ): HTMLUListElement {
-  const listEl = document.createElement("ul");
-  listEl.className = isRootList
-    ? hasHeader
-      ? "spr-tree-list is-root has-header"
-      : "spr-tree-list is-root"
-    : "spr-tree-list is-nested";
+  const listEl = createEl("ul", {
+    cls: isRootList
+      ? hasHeader
+        ? "spr-tree-list is-root has-header"
+        : "spr-tree-list is-root"
+      : "spr-tree-list is-nested"
+  });
 
   // Align sibling `# comment` columns cleanly when multiple siblings carry comments
   const labelCh = computeSiblingLabelColumnCh(nodes);
   if (labelCh > 0) {
-    listEl.style.setProperty("--spr-tree-label-ch", `${labelCh}ch`);
+    listEl.setCssProps({ "--spr-tree-label-ch": `${labelCh}ch` });
   }
 
   for (const node of nodes) {
-    const itemEl = document.createElement("li");
-    itemEl.className = node.children.length > 0 ? "spr-tree-item is-branch" : "spr-tree-item is-leaf";
+    const itemEl = listEl.createEl("li", {
+      cls: node.children.length > 0 ? "spr-tree-item is-branch" : "spr-tree-item is-leaf"
+    });
 
-    const rowEl = document.createElement("div");
-    rowEl.className = node.comment ? "spr-tree-row has-comment" : "spr-tree-row";
+    const rowEl = itemEl.createDiv({
+      cls: node.comment ? "spr-tree-row has-comment" : "spr-tree-row"
+    });
 
-    const leadEl = document.createElement("span");
-    leadEl.className = "spr-tree-lead";
+    const leadEl = rowEl.createSpan({ cls: "spr-tree-lead" });
 
-    const labelEl = document.createElement("span");
     const labelClasses = ["spr-tree-label"];
     if (node.isCodeLike) labelClasses.push("is-code");
     if (node.isFolderLike || node.children.length > 0) labelClasses.push("is-branch");
-    labelEl.className = labelClasses.join(" ");
-    labelEl.textContent = node.label;
-    leadEl.appendChild(labelEl);
+    leadEl.createSpan({
+      cls: labelClasses.join(" "),
+      text: node.label
+    });
 
     if (node.sublabel) {
-      const subEl = document.createElement("span");
-      subEl.className = "spr-tree-sublabel";
-      subEl.textContent = node.sublabel;
-      leadEl.appendChild(subEl);
+      leadEl.createSpan({
+        cls: "spr-tree-sublabel",
+        text: node.sublabel
+      });
     }
 
     if (node.detail) {
-      const sepEl = document.createElement("span");
-      sepEl.className = "spr-tree-sep";
-      sepEl.textContent = "·";
-      leadEl.appendChild(sepEl);
-
-      const detailEl = document.createElement("span");
-      detailEl.className = isCodeLikeText(node.detail)
-        ? "spr-tree-detail is-code"
-        : "spr-tree-detail";
-      detailEl.textContent = node.detail;
-      leadEl.appendChild(detailEl);
+      leadEl.createSpan({ cls: "spr-tree-sep", text: "·" });
+      leadEl.createSpan({
+        cls: isCodeLikeText(node.detail)
+          ? "spr-tree-detail is-code"
+          : "spr-tree-detail",
+        text: node.detail
+      });
     }
-
-    rowEl.appendChild(leadEl);
 
     if (node.comment) {
-      const commentEl = document.createElement("span");
-      commentEl.className = "spr-tree-comment";
-      commentEl.textContent = node.comment;
-      rowEl.appendChild(commentEl);
+      rowEl.createSpan({
+        cls: "spr-tree-comment",
+        text: node.comment
+      });
     }
-
-    itemEl.appendChild(rowEl);
 
     if (node.children.length > 0) {
       itemEl.appendChild(buildNodeList(node.children, false, false));
     }
-
-    listEl.appendChild(itemEl);
   }
 
   return listEl;
 }
 
 function buildFallbackCard(raw: string, options: TreeCardRenderOptions): HTMLDivElement {
-  const cardEl = document.createElement("div");
-  cardEl.className = "spr-tree-card is-fallback-card";
+  const cardEl = createDiv({ cls: "spr-tree-card is-fallback-card" });
   cardEl.appendChild(buildToolbar(raw, options));
 
-  const preEl = document.createElement("pre");
-  preEl.className = "spr-tree-fallback-pre";
-
-  const codeEl = document.createElement("code");
-  codeEl.className = "spr-tree-fallback-code";
+  const preEl = cardEl.createEl("pre", { cls: "spr-tree-fallback-pre" });
+  const codeEl = preEl.createEl("code", { cls: "spr-tree-fallback-code" });
 
   const lines = raw.replace(/\r\n?/g, "\n").split("\n");
   lines.forEach((line, idx) => {
-    const lineEl = document.createElement("span");
-    lineEl.className = "spr-tree-fb-line";
+    const lineEl = codeEl.createSpan({ cls: "spr-tree-fb-line" });
 
     const branchMatch = FALLBACK_BRANCH_RE.exec(line);
     if (branchMatch) {
-      const guideEl = document.createElement("span");
-      guideEl.className = "spr-tree-fb-guide";
-      guideEl.textContent = branchMatch[1];
-      lineEl.appendChild(guideEl);
-
+      lineEl.createSpan({ cls: "spr-tree-fb-guide", text: branchMatch[1] });
       appendCommentSplitLine(lineEl, branchMatch[2], false);
     } else {
       appendCommentSplitLine(lineEl, line, idx === 0);
     }
 
-    codeEl.appendChild(lineEl);
     if (idx < lines.length - 1) {
-      codeEl.appendChild(document.createTextNode("\n"));
+      codeEl.appendText("\n");
     }
   });
 
-  preEl.appendChild(codeEl);
-  cardEl.appendChild(preEl);
   return cardEl;
 }
 
 function appendCommentSplitLine(container: HTMLElement, text: string, isRootLine: boolean): void {
   const commentMatch = FALLBACK_COMMENT_RE.exec(text);
   if (commentMatch) {
-    const mainEl = document.createElement("span");
-    mainEl.className = isRootLine ? "spr-tree-fb-root" : "spr-tree-fb-label";
-    mainEl.textContent = commentMatch[1];
-    container.appendChild(mainEl);
-
-    const cmtEl = document.createElement("span");
-    cmtEl.className = "spr-tree-fb-comment";
-    cmtEl.textContent = commentMatch[2];
-    container.appendChild(cmtEl);
+    container.createSpan({
+      cls: isRootLine ? "spr-tree-fb-root" : "spr-tree-fb-label",
+      text: commentMatch[1]
+    });
+    container.createSpan({
+      cls: "spr-tree-fb-comment",
+      text: commentMatch[2]
+    });
   } else {
-    const mainEl = document.createElement("span");
-    mainEl.className = isRootLine ? "spr-tree-fb-root" : "spr-tree-fb-label";
-    mainEl.textContent = text;
-    container.appendChild(mainEl);
+    container.createSpan({
+      cls: isRootLine ? "spr-tree-fb-root" : "spr-tree-fb-label",
+      text
+    });
   }
 }
 
 function buildToolbar(raw: string, options: TreeCardRenderOptions): HTMLDivElement {
-  const toolbarEl = document.createElement("div");
-  toolbarEl.className = "spr-tree-toolbar";
+  const toolbarEl = createDiv({ cls: "spr-tree-toolbar" });
 
-  const rawBtn = document.createElement("button");
-  rawBtn.type = "button";
-  rawBtn.className = "spr-tree-btn";
-  rawBtn.setAttribute("aria-label", options.rawButtonLabel ?? "View raw text");
-  rawBtn.textContent = options.rawButtonLabel ?? "Raw";
+  const rawBtn = toolbarEl.createEl("button", {
+    type: "button",
+    cls: "spr-tree-btn",
+    text: options.rawButtonLabel ?? "Raw",
+    attr: { "aria-label": options.rawButtonLabel ?? "View raw text" }
+  });
   rawBtn.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     options.onRawClick();
   });
 
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "spr-tree-btn spr-tree-copy-btn";
-  copyBtn.setAttribute("aria-label", "Copy raw text");
+  const copyBtn = toolbarEl.createEl("button", {
+    type: "button",
+    cls: "spr-tree-btn spr-tree-copy-btn",
+    attr: { "aria-label": "Copy raw text" }
+  });
   setIcon(copyBtn, "copy");
 
   copyBtn.addEventListener("click", (e) => {

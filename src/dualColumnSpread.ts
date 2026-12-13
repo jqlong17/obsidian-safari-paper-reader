@@ -194,9 +194,10 @@ export class DualColumnSpreadManager {
       this.actions.delete(leaf);
     }
 
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "clickable-icon view-action spr-spread-action";
+    const btn = createEl("button", {
+      type: "button",
+      cls: "clickable-icon view-action spr-spread-action"
+    });
     setIcon(btn, "columns-2");
 
     btn.addEventListener("click", (e) => {
@@ -399,10 +400,10 @@ export class DualColumnSpreadManager {
     state.component.load();
 
     // Render into an invisible staging block inside overlayEl so CSS & measurements are exact
-    const measureEl = document.createElement("div");
-    measureEl.className = "spr-spread-measure spr-spread-sheet-body markdown-rendered";
-    measureEl.style.width = `${metrics.bodyW}px`;
-    state.overlayEl.appendChild(measureEl);
+    const measureEl = state.overlayEl.createDiv({
+      cls: "spr-spread-measure spr-spread-sheet-body markdown-rendered"
+    });
+    measureEl.setCssProps({ width: `${metrics.bodyW}px` });
 
     try {
       const cache = this.plugin.app.metadataCache.getFileCache(file);
@@ -496,16 +497,14 @@ export class DualColumnSpreadManager {
         ? table.parentElement
         : null;
 
-      const shell = document.createElement("div");
-      shell.className = "spr-table-shell spr-spread-table-shell";
+      const shell = createDiv({ cls: "spr-table-shell spr-spread-table-shell" });
 
       if (existingScroller) {
         existingScroller.addClass("spr-spread-table-wrap");
         existingScroller.parentNode?.insertBefore(shell, existingScroller);
         shell.appendChild(existingScroller);
       } else {
-        const scroller = document.createElement("div");
-        scroller.className = "spr-spread-table-wrap";
+        const scroller = createDiv({ cls: "spr-spread-table-wrap" });
         table.parentNode?.insertBefore(shell, table);
         scroller.appendChild(table);
         shell.appendChild(scroller);
@@ -518,7 +517,7 @@ export class DualColumnSpreadManager {
 
   private paginateMeasuredBlocks(measureEl: HTMLElement, pageBudget: number): HTMLElement[][] {
     const queue: HTMLElement[] = Array.from(measureEl.children).filter(
-      (node): node is HTMLElement => node instanceof HTMLElement
+      (node): node is HTMLElement => node.instanceOf(HTMLElement)
     );
 
     if (queue.length === 0) {
@@ -638,7 +637,7 @@ export class DualColumnSpreadManager {
     isEmptyPage: boolean
   ): { head: HTMLElement; tail: HTMLElement } | null {
     const items = Array.from(listEl.children).filter(
-      (child): child is HTMLLIElement => child instanceof HTMLLIElement
+      (child): child is HTMLLIElement => child.instanceOf(HTMLLIElement)
     );
     if (items.length < 2) return null;
 
@@ -662,8 +661,8 @@ export class DualColumnSpreadManager {
     }
     if (splitIdx >= items.length) return null;
 
-    const tail = document.createElement(listEl.tagName.toLowerCase());
-    tail.className = listEl.className;
+    const tailTag = listEl.tagName === "OL" ? "ol" : "ul";
+    const tail = createEl(tailTag, { cls: listEl.className });
     if (listEl.tagName === "OL") {
       const baseStart = parseInt(listEl.getAttribute("start") ?? "1", 10);
       const safeStart = Number.isFinite(baseStart) ? baseStart : 1;
@@ -711,14 +710,9 @@ export class DualColumnSpreadManager {
     }
     if (splitIdx >= rows.length) return null;
 
-    const tailShell = document.createElement("div");
-    tailShell.className = "spr-table-shell spr-spread-table-shell";
-
-    const tailScroller = document.createElement("div");
-    tailScroller.className = "spr-spread-table-wrap";
-
-    const tailTable = document.createElement("table");
-    tailTable.className = tableEl.className;
+    const tailShell = createDiv({ cls: "spr-table-shell spr-spread-table-shell" });
+    const tailScroller = tailShell.createDiv({ cls: "spr-spread-table-wrap" });
+    const tailTable = tailScroller.createEl("table", { cls: tableEl.className });
 
     const colgroup = tableEl.querySelector(":scope > colgroup");
     if (colgroup) {
@@ -730,14 +724,11 @@ export class DualColumnSpreadManager {
       tailTable.appendChild(tableEl.tHead.cloneNode(true));
     }
 
-    const tailTbody = document.createElement("tbody");
+    const tailTbody = tailTable.createEl("tbody");
     const tailRows = rows.slice(splitIdx);
     for (const row of tailRows) {
       tailTbody.appendChild(row);
     }
-    tailTable.appendChild(tailTbody);
-    tailScroller.appendChild(tailTable);
-    tailShell.appendChild(tailScroller);
 
     wrapperEl.parentNode?.insertBefore(tailShell, wrapperEl.nextSibling);
     return { head: wrapperEl, tail: tailShell };
@@ -767,38 +758,38 @@ export class DualColumnSpreadManager {
   }
 
   private buildRowsFragment(pages: HTMLElement[][], colsPerRow: number): DocumentFragment {
-    const fragment = document.createDocumentFragment();
+    const fragment = createFragment();
     const totalPages = pages.length;
 
     for (let i = 0; i < totalPages; i += colsPerRow) {
-      const rowEl = document.createElement("div");
-      rowEl.className = colsPerRow === 1 ? "spr-spread-row is-single" : "spr-spread-row";
+      const rowEl = createDiv({
+        cls: colsPerRow === 1 ? "spr-spread-row is-single" : "spr-spread-row"
+      });
 
       for (let col = 0; col < colsPerRow; col++) {
         const pageIdx = i + col;
         if (pageIdx >= totalPages) break;
 
-        const sheetEl = document.createElement("article");
-        sheetEl.className =
-          colsPerRow === 2
-            ? col === 0
-              ? "spr-spread-sheet is-left"
-              : "spr-spread-sheet is-right"
-            : "spr-spread-sheet is-single";
+        const sheetEl = rowEl.createEl("article", {
+          cls:
+            colsPerRow === 2
+              ? col === 0
+                ? "spr-spread-sheet is-left"
+                : "spr-spread-sheet is-right"
+              : "spr-spread-sheet is-single"
+        });
 
-        const bodyEl = document.createElement("div");
-        bodyEl.className = "spr-spread-sheet-body markdown-rendered";
+        const bodyEl = sheetEl.createDiv({
+          cls: "spr-spread-sheet-body markdown-rendered"
+        });
         for (const node of pages[pageIdx]) {
           bodyEl.appendChild(node);
         }
 
-        const footerEl = document.createElement("div");
-        footerEl.className = "spr-spread-sheet-footer";
-        footerEl.setText(`${pageIdx + 1} / ${totalPages}`);
-
-        sheetEl.appendChild(bodyEl);
-        sheetEl.appendChild(footerEl);
-        rowEl.appendChild(sheetEl);
+        sheetEl.createDiv({
+          cls: "spr-spread-sheet-footer",
+          text: `${pageIdx + 1} / ${totalPages}`
+        });
       }
 
       fragment.appendChild(rowEl);
