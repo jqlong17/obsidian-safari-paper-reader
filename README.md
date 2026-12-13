@@ -2,7 +2,26 @@
 
 Transforms Obsidian Markdown notes into a **macOS Safari Reader–inspired floating paper sheet** over a matte desktop surface — complete with two-page continuous vertical reading, direct edge-drag width resizing, structured tree cards, container-adaptive tables, smart duplicate heading deduplication, optional floating outline card, and 2x Retina PNG export.
 
+![Safari Paper Reader — Floating Paper Sheet, Edge-Drag Resizing & Structured Tree Card](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/hero-single-paper.png)
+
 Designed as a standalone plugin that works cleanly on top of Obsidian's default theme (or alongside community themes) and can be toggled on or off anytime with a single command.
+
+## Showcase
+
+### Two-Page Continuous Vertical Reading
+Side-by-side discrete paper sheets with native vertical scrolling, symmetric top/bottom margins, resolution-adaptive sheet height (laptops to external 4K displays), smart list/table pagination, and symmetrical outer edge-drag resizing (`800px–2200px`).
+
+![Two-Page Continuous Vertical Reading Mode](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/two-page-continuous.png)
+
+### Warm Paper (Sepia), Dark Mode & Structured Tree Cards
+Switch between crisp Safari white, warm sepia paper, and dark mode. ASCII/Unicode architecture and directory tree code blocks (`├──` / `└──`) automatically render as editorial cards with continuous `1px` rounded guide lines across Live Preview, Reading View, Two-Page View, and PNG export.
+
+![Warm Paper and Dark Mode with Structured Tree Code Blocks](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/themes-and-tree-card.png)
+
+### Adaptive Multi-Column Tables & 2x Retina PNG Export
+Multi-column tables preserve compact numeric columns while keeping prose columns legible with smooth horizontal scrolling and full **Table Column Resizer** compatibility. Export complete notes as 1x / 2x / 3x Retina PNGs right from the note menu.
+
+![Adaptive Multi-Column Tables and 2x Retina PNG Export](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/table-and-png-export.png)
 
 ## Features
 
