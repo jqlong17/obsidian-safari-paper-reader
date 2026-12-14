@@ -1,0 +1,152 @@
+/* ========== 8. Two-Page Continuous Vertical Reading Mode ========== */
+
+body.spr-enabled .view-header > .view-actions > .spr-spread-action.is-active,
+body.spr-enabled .view-header > .view-actions > .spr-paginate-action.is-active {
+  color: var(--spr-accent);
+  background-color: rgba(0, 102, 204, 0.10);
+}
+
+body.spr-enabled.theme-dark .view-header > .view-actions > .spr-spread-action.is-active,
+body.spr-enabled.theme-dark .view-header > .view-actions > .spr-paginate-action.is-active {
+  background-color: rgba(77, 163, 255, 0.16);
+}
+
+body.spr-enabled .workspace-leaf-content.spr-spread-active .spr-toc-host {
+  display: none;
+}
+
+body.spr-enabled .spr-spread-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background-color: var(--spr-desk-bg);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px clamp(16px, 2.4vw, 32px) 52px;
+  user-select: text;
+  outline: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.spr-enabled .spr-spread-overlay.is-single-paginated {
+  padding: 20px clamp(16px, 3.5vw, 40px) 52px;
+}
+
+body.spr-enabled .spr-spread-rows {
+  width: 100%;
+  max-width: var(--spr-spread-max-width, 1480px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spr-sheet-row-gap, 20px);
+}
+
+body.spr-enabled .spr-spread-overlay.is-single-paginated .spr-spread-rows {
+  max-width: var(--spr-paper-width, 1040px);
+}
+
+body.spr-enabled .spr-spread-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spr-sheet-col-gap, 16px);
+  align-items: stretch;
+}
+
+body.spr-enabled .spr-spread-row.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.spr-enabled .spr-spread-sheet {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--spr-sheet-min-h, 740px);
+  padding: var(--spr-sheet-pad-y, 44px) var(--spr-sheet-pad-x, 36px);
+  background-color: var(--spr-paper-bg);
+  color: var(--spr-text);
+  border-radius: var(--spr-paper-radius, 0px);
+  box-shadow: var(--spr-paper-shadow);
+  display: flex;
+  flex-direction: column;
+  contain: layout style;
+}
+
+body.spr-enabled .spr-spread-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+body.spr-enabled .spr-spread-sheet-body {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-text-theme);
+  font-size: var(--spr-font-size);
+  line-height: var(--spr-line-height);
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body.spr-enabled .spr-spread-sheet-body > :first-child {
+  margin-top: 0;
+}
+
+body.spr-enabled .spr-spread-sheet-body > :last-child {
+  margin-bottom: 0;
+}
+
+body.spr-enabled .spr-spread-sheet-body .inline-title {
+  font-size: var(--inline-title-size);
+  font-weight: var(--inline-title-weight);
+  line-height: var(--inline-title-line-height);
+  color: var(--inline-title-color);
+  margin-bottom: var(--inline-title-margin-bottom);
+}
+
+body.spr-enabled .spr-spread-sheet-body img {
+  max-width: 100%;
+  max-height: calc(var(--spr-sheet-body-h, 640px) - 24px);
+  height: auto;
+  object-fit: contain;
+}
+
+body.spr-enabled .spr-spread-sheet-body pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+body.spr-enabled .spr-spread-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+
+body.spr-enabled .spr-spread-sheet-body .metadata-container,
+body.spr-enabled .spr-spread-sheet-body .frontmatter-container {
+  display: none;
+}
+
+body.spr-enabled .spr-spread-sheet-footer {
+  position: absolute;
+  bottom: var(--spr-sheet-footer-bottom, 15px);
+  left: var(--spr-sheet-pad-x, 36px);
+  right: var(--spr-sheet-pad-x, 36px);
+  font-family: var(--font-monospace-theme);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--text-faint);
+  opacity: 0.68;
+  user-select: none;
+  pointer-events: none;
+  text-align: right;
+}
+
+body.spr-enabled .spr-spread-sheet.is-left .spr-spread-sheet-footer {
+  text-align: left;
+}

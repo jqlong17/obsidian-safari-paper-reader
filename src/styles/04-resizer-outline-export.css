@@ -1,0 +1,297 @@
+/* ========== 5. Edge-Drag Resizer Feedback ========== */
+
+body.spr-paper-edge-hover,
+body.spr-paper-resizing {
+  cursor: col-resize;
+}
+
+body.spr-paper-resizing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.spr-edge-indicator {
+  position: fixed;
+  width: 2.5px;
+  border-radius: 99px;
+  pointer-events: none;
+  z-index: 9998;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease;
+  background-color: rgba(0, 102, 204, 0.42);
+}
+
+.theme-dark .spr-edge-indicator {
+  background-color: rgba(77, 163, 255, 0.50);
+}
+
+.spr-edge-indicator.is-visible {
+  opacity: 1;
+}
+
+.spr-edge-indicator.is-dragging {
+  opacity: 1;
+  width: 3px;
+  background-color: rgba(0, 102, 204, 0.78);
+}
+
+.theme-dark .spr-edge-indicator.is-dragging {
+  background-color: rgba(77, 163, 255, 0.85);
+}
+
+.spr-width-badge {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Mono", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #FFFFFF;
+  background: rgba(29, 29, 31, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.96);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.theme-dark .spr-width-badge {
+  color: #1D1D1F;
+  background: rgba(242, 242, 247, 0.88);
+}
+
+.spr-width-badge.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* ========== 6. Stationary-Toggle Outline Card (4px Radius, Flush Top Alignment) ========== */
+
+.spr-toc-host {
+  position: absolute;
+  top: 20px;
+  left: auto;
+  right: 18px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+  --spr-toc-open-width: 236px;
+}
+
+.spr-toc-host.is-flip-left {
+  align-items: flex-end;
+}
+
+.spr-toc-host.is-empty {
+  display: none;
+}
+
+/* Single unified card: collapses into a 30x30 button at the exact same corner pixel */
+.spr-toc-card {
+  position: relative;
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 30px;
+  min-height: 30px;
+  max-height: 30px;
+  overflow: hidden;
+  border-radius: var(--spr-paper-radius, 0px);
+  background: var(--spr-paper-bg, #FFFFFF);
+  box-shadow: var(--spr-paper-shadow, 0 2px 14px rgba(0, 0, 0, 0.16), 0 0 4px rgba(0, 0, 0, 0.08));
+  display: flex;
+  flex-direction: column;
+  transition: width 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), max-height 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.spr-toc-host.is-open .spr-toc-card {
+  width: var(--spr-toc-open-width, 236px);
+  max-height: min(72vh, 600px);
+}
+
+/* In narrow screens, give flipped overlay card a gentle backdrop elevation */
+.spr-toc-host.is-flip-left.is-open .spr-toc-card {
+  background: var(--spr-popover-bg, rgba(255, 255, 255, 0.94));
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--spr-popover-shadow, 0 12px 32px rgba(0, 0, 0, 0.14));
+}
+
+/* Toggle button stays anchored at the exact same corner pixel in both open & collapsed states */
+.spr-toc-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  z-index: 2;
+  border-radius: var(--spr-radius, 4px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.spr-toc-host.is-flip-left .spr-toc-toggle {
+  left: auto;
+  right: 0;
+}
+
+.spr-toc-toggle svg {
+  width: 14.5px;
+  height: 14.5px;
+  stroke-width: 1.85;
+}
+
+.spr-toc-toggle:hover {
+  opacity: 1;
+  color: var(--text-normal);
+  background-color: rgba(128, 128, 128, 0.08);
+}
+
+.spr-toc-list {
+  position: relative;
+  margin: 30px 8px 10px 14px;
+  padding: 2px 0 2px 6px;
+  border-left: 1px solid rgba(128, 128, 128, 0.16);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.spr-toc-host.is-open .spr-toc-list {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.spr-toc-item {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--spr-radius, 4px);
+  padding: 5px 8px 5px 8px;
+  text-align: left;
+  font-family: var(--font-interface-theme);
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 1.42;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.spr-toc-item:hover {
+  background-color: rgba(128, 128, 128, 0.08);
+  color: var(--text-normal);
+}
+
+.spr-toc-item.is-active {
+  color: var(--spr-accent);
+  font-weight: 600;
+  background-color: rgba(0, 102, 204, 0.07);
+}
+
+.theme-dark .spr-toc-item.is-active {
+  background-color: rgba(77, 163, 255, 0.12);
+}
+
+.spr-toc-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 5px;
+  bottom: 5px;
+  width: 2px;
+  border-radius: 99px;
+  background-color: var(--spr-accent);
+}
+
+.spr-toc-label {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spr-toc-depth-0 { padding-left: 8px; font-weight: 550; color: var(--text-normal); }
+.spr-toc-depth-1 { padding-left: 14px; }
+.spr-toc-depth-2 { padding-left: 24px; font-size: 12px; }
+.spr-toc-depth-3 { padding-left: 34px; font-size: 12px; }
+.spr-toc-depth-4 { padding-left: 42px; font-size: 11.5px; }
+
+/* ========== 7. Offscreen 1:1 Retina PNG Export Stage ========== */
+
+.spr-export-host {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.spr-export-stage {
+  box-sizing: border-box;
+  width: var(--spr-export-paper-width, 1040px);
+  padding: 0;
+  background-color: var(--spr-paper-bg, #FFFFFF);
+}
+
+.spr-export-stage.has-frame {
+  width: calc(var(--spr-export-paper-width, 1040px) + 80px);
+  padding: 36px 40px 44px;
+  background-color: var(--spr-desk-bg, #E6E6E6);
+}
+
+.spr-export-paper {
+  box-sizing: border-box;
+  width: var(--spr-export-paper-width, 1040px);
+  margin: 0 auto;
+  padding: 48px var(--spr-export-pad-x, 52px) 60px;
+  background-color: var(--spr-paper-bg, #FFFFFF);
+  color: var(--spr-text, #1D1D1F);
+  border-radius: var(--spr-paper-radius, 0px);
+  font-family: var(--font-text-theme);
+  font-size: var(--spr-font-size, 15.5px);
+  line-height: var(--spr-line-height, 1.85);
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.spr-export-stage.has-frame .spr-export-paper {
+  box-shadow: var(--spr-paper-shadow, 0 2px 14px rgba(0, 0, 0, 0.16), 0 0 4px rgba(0, 0, 0, 0.08));
+}
+
+.spr-export-paper > :first-child {
+  margin-top: 0;
+}
+
+.spr-export-paper > :last-child {
+  margin-bottom: 0;
+}
+
+.spr-export-paper .copy-code-button,
+.spr-export-paper .collapse-indicator,
+.spr-export-paper .spr-tree-toolbar,
+.spr-export-paper .spr-tree-back-btn {
+  display: none;
+}

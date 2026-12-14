@@ -25,8 +25,9 @@ Multi-column tables preserve compact numeric columns while keeping prose columns
 
 ## Features
 
-- **Authentic Safari Reader floating paper sheet**: Matte `#E6E6E6` desktop surface (`#141414` in dark mode) with a crisp sharp-cornered (`0px`) white (`#FFFFFF` / `#202022`) or warm sepia paper sheet and soft multi-layer drop shadow in both **Live Preview** and **Reading View**.
-- **Two-page continuous vertical reading mode**: Click the two-column icon in the note header (next to the Reading/Edit button) to read long articles as side-by-side discrete paper sheets with native vertical scrolling, symmetric top/bottom margins, resolution-adaptive sheet height (laptops to external 4K displays), orphan-heading protection, and smart list/table pagination (with repeated `<thead>`).
+- **Authentic Safari Reader floating paper sheet (paginated by default)**: Matte `#E6E6E6` desktop surface (`#141414` in dark mode) with crisp sharp-cornered (`0px`) white (`#FFFFFF` / `#202022`) or warm sepia paper sheets and soft multi-layer drop shadows in both **Live Preview** and **Reading View**.
+- **Single-column paginated & infinite height toggle (100% native live editing)**: Notes default to discrete single-column paper pages with full-bleed desk gaps and subtle page numbers right inside CodeMirror 6 (keeping native cursor, IME, selection, and paste intact). Click the page toggle icon (`files` / `scroll-text`) to the left of the two-page button anytime to switch between **Paginated pages** and **Infinite height**.
+- **Two-page continuous vertical reading & direct in-place editing**: Click the two-column icon (`columns-2`) in the note header to view and edit long articles as side-by-side discrete paper sheets with native vertical scrolling, symmetric top/bottom margins, resolution-adaptive sheet height (laptops to external 4K displays), orphan-heading protection, smart list/table pagination (with repeated `<thead>`), quiet borderless block editing, cell-level table editing (`Tab` / `Shift+Tab` / `Enter` / `Esc`), and interactive task checkboxes.
 - **Direct edge-drag width resizing (single & two-page)**: Hover over the outer left or right edge of the paper sheet (or two-page row) and drag symmetrically in real time (`560px–1800px` single-page, `800px–2200px` two-page) with a live pixel width pill. Double-click either edge to reset to default width.
 - **Structured tree code block cards**: Automatically renders ASCII/Unicode directory and architecture tree code blocks (`├──` / `└──`) as crisp editorial cards with continuous `1px` rounded guide lines, aligned notes, and hover `Raw`/`Edit` + `Copy` controls across Live Preview, Reading View, Two-Page View, and PNG export.
 - **Container-adaptive tables & smart wide-table scrolling**: Sharp `0px` tables with crisp vertical dividers, automatic density scaling for wide vs. two-page narrow sheets, content-aware minimum column widths (preventing split numbers or collapsed prose columns), clean slim horizontal scrollbars when overflowing, top-aligned cells, lightweight inline code, and 100% compatibility with **Table Column Resizer**.
@@ -38,7 +39,8 @@ Multi-column tables preserve compact numeric columns while keeping prose columns
 ## Commands
 
 - **Toggle paper reader mode**: Quickly turn Safari Paper Reader on or off.
-- **Toggle two-page continuous view**: Switch the active note between single-page and two-page continuous paper sheets.
+- **Toggle single-column paginated / infinite view**: Switch single-column notes between discrete paper sheets and infinite vertical height.
+- **Toggle two-page continuous view**: Switch the active note between single-page and two-page continuous editable paper sheets.
 - **Export current note to PNG**: Export the active note as a high-resolution PNG image.
 - **Toggle outline popover**: Open or close the optional floating outline card for the active note.
 - **Reset paper width**: Restore the paper width (`1040 px` in single-page mode, `1480 px` in two-page mode).
@@ -59,6 +61,7 @@ Multi-column tables preserve compact numeric columns while keeping prose columns
 
 ```bash
 npm install
+npm test
 npm run build
 ```
 

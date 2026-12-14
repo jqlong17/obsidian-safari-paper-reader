@@ -1,0 +1,131 @@
+/* ========== 2. Chrome Integration & Distraction-Free Controls ========== */
+
+body.spr-enabled .mod-root .workspace-tab-header-container {
+  background-color: var(--spr-chrome-bg);
+  border-bottom: 0.5px solid rgba(128, 128, 128, 0.14);
+}
+
+body.spr-enabled .mod-root .workspace-tab-header.is-active {
+  background-color: var(--spr-desk-bg);
+  box-shadow: none;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-header {
+  background-color: var(--spr-desk-bg);
+  border-bottom: none;
+  height: 34px;
+  padding-top: 2px;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-header .view-header-title-container {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content {
+  position: relative;
+  background-color: var(--spr-desk-bg);
+}
+
+/* Smart hide duplicate inline title only when note contains a real # H1 */
+body.spr-enabled.spr-smart-inline-title .workspace-leaf-content.spr-has-h1 .inline-title {
+  display: none;
+}
+
+/* Optional: hide frontmatter properties card inside paper mode */
+body.spr-enabled.spr-hide-properties .workspace-leaf-content[data-type="markdown"] .metadata-container {
+  display: none;
+}
+
+/* Optional: hide bottom-right status bar */
+body.spr-enabled.spr-hide-status-bar .status-bar {
+  display: none;
+}
+
+/* ========== 3. Floating White Paper Sheet (Reading + Live Preview) ========== */
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view {
+  background-color: var(--spr-desk-bg);
+  padding: 20px clamp(16px, 3.5vw, 40px) 52px;
+  --file-margins: 0px;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--spr-paper-width);
+  min-height: calc(100vh - 104px);
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 52px) clamp(24px, 5vw, var(--spr-paper-pad-x)) 64px;
+  background-color: var(--spr-paper-bg);
+  color: var(--spr-text);
+  border-radius: var(--spr-paper-radius);
+  box-shadow: var(--spr-paper-shadow);
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 {
+  background-color: var(--spr-desk-bg);
+  --file-margins: 0px;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller {
+  background-color: var(--spr-desk-bg);
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller {
+  padding: 20px clamp(16px, 3.5vw, 40px) 52px;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--spr-paper-width);
+  min-height: calc(100vh - 104px);
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 52px) clamp(24px, 5vw, var(--spr-paper-pad-x)) 64px;
+  background-color: var(--spr-paper-bg);
+  color: var(--spr-text);
+  border-radius: var(--spr-paper-radius);
+  box-shadow: var(--spr-paper-shadow);
+}
+
+/* Fill paper sheet inner width cleanly without double-narrowing */
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .markdown-preview-sizer > div,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .inline-title,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .metadata-container,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .embedded-backlinks {
+  --file-line-width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* Ensure clicking on blank paper body below inline-title focuses CM6 without altering CM6's horizontal flex layout */
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer {
+  width: 100%;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+  width: 100%;
+  min-height: 280px;
+}
+
+@media (max-width: 640px) {
+  body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view,
+  body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller {
+    padding: 10px 10px 36px;
+  }
+  body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer,
+  body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer {
+    padding: 24px 20px 44px;
+  }
+}

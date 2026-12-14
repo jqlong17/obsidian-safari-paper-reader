@@ -1,0 +1,411 @@
+/* ========== 4. Apple Reader Typography, Blockquotes, Code & Tables ========== */
+
+body.spr-enabled .markdown-rendered h1,
+body.spr-enabled .HyperMD-header-1,
+body.spr-enabled .inline-title {
+  letter-spacing: -0.02em;
+}
+
+body.spr-enabled .markdown-rendered h2,
+body.spr-enabled .HyperMD-header-2 {
+  letter-spacing: -0.015em;
+}
+
+body.spr-enabled .markdown-rendered h2 {
+  margin-top: 34px;
+  margin-bottom: 14px;
+}
+
+body.spr-enabled .markdown-rendered h3 {
+  margin-top: 26px;
+  margin-bottom: 10px;
+}
+
+body.spr-enabled .markdown-rendered strong,
+body.spr-enabled .cm-strong {
+  font-weight: 650;
+}
+
+body.spr-enabled .markdown-rendered li::marker {
+  color: var(--spr-marker);
+}
+
+body.spr-enabled .markdown-source-view.mod-cm6 .list-bullet::after {
+  background-color: var(--spr-marker);
+  width: 4.5px;
+  height: 4.5px;
+}
+
+body.spr-enabled .markdown-rendered blockquote {
+  margin: 18px 0;
+  padding: 10px 16px;
+  border-left: 3px solid var(--spr-quote-border);
+  background: var(--spr-quote-bg);
+  border-radius: 0 var(--spr-radius-control) var(--spr-radius-control) 0;
+  color: var(--spr-quote-text);
+}
+
+body.spr-enabled .markdown-rendered blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Match Safari Reader muted quote border in Live Preview too */
+body.spr-enabled .markdown-source-view.mod-cm6 .HyperMD-quote {
+  color: var(--spr-quote-text);
+  background-color: var(--spr-quote-bg);
+}
+
+body.spr-enabled .markdown-source-view.mod-cm6 .HyperMD-quote::before {
+  border-left: 3px solid var(--spr-quote-border);
+}
+
+body.spr-enabled .markdown-rendered :not(pre) > code,
+body.spr-enabled .cm-s-obsidian span.cm-inline-code {
+  font-size: 0.85em;
+  padding: 1.5px 5.5px;
+  border-radius: var(--spr-radius-inline);
+  background-color: var(--spr-code-bg);
+  border: 0.5px solid var(--spr-code-border);
+  color: var(--spr-text);
+}
+
+body.spr-enabled .markdown-rendered pre {
+  position: relative;
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: var(--spr-radius-card);
+  border: 0.5px solid var(--spr-code-border);
+  background-color: var(--spr-code-bg);
+  font-size: 12.5px;
+  line-height: 1.64;
+  scrollbar-width: none;
+}
+
+body.spr-enabled .markdown-rendered pre::-webkit-scrollbar {
+  display: none;
+}
+
+body.spr-enabled .markdown-rendered pre .copy-code-button {
+  opacity: 0;
+  border-radius: var(--spr-radius-control);
+  font-size: 11px;
+  padding: 3px 8px;
+  transition: opacity 0.14s ease, background-color 0.14s ease;
+}
+
+body.spr-enabled .markdown-rendered pre:hover .copy-code-button {
+  opacity: 1;
+}
+
+body.spr-enabled .markdown-rendered hr {
+  border: none;
+  height: 1px;
+  background-color: var(--spr-hr);
+  margin: 28px 0;
+}
+
+body.spr-enabled .markdown-rendered img,
+body.spr-enabled .markdown-source-view.mod-cm6 img {
+  border-radius: var(--spr-radius-card);
+}
+
+/* Sharp 0px Safari-style tables: container-adaptive density, vertical dividers, lightweight code, overflow affordances */
+body.spr-enabled .spr-table-shell,
+body.spr-enabled .markdown-rendered .el-table,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget,
+body.spr-enabled .spr-spread-table-shell {
+  position: relative;
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+body.spr-enabled .spr-spread-table-shell,
+body.spr-enabled .markdown-rendered .el-table,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget {
+  margin: 16px 0;
+}
+
+body.spr-enabled .markdown-rendered .table-wrapper,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper,
+body.spr-enabled .spr-spread-table-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+body.spr-enabled .markdown-rendered .table-wrapper::-webkit-scrollbar,
+body.spr-enabled .markdown-rendered .el-table::-webkit-scrollbar,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget::-webkit-scrollbar,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper::-webkit-scrollbar,
+body.spr-enabled .spr-spread-table-wrap::-webkit-scrollbar {
+  height: 0;
+  width: 0;
+  background-color: transparent;
+}
+
+/* Visible slim macOS scrollbar only when a table genuinely overflows horizontally */
+body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap) {
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
+  height: 7px;
+}
+
+body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
+  background-color: var(--spr-scrollbar);
+  border-radius: 99px;
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+  transition: background-color 0.16s ease;
+}
+
+body.spr-enabled .spr-table-shell.is-overflowing:hover > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
+  background-color: var(--spr-scrollbar-hover);
+}
+
+body.spr-enabled .spr-export-paper .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
+  display: none;
+  height: 0;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table,
+body.spr-enabled .spr-export-paper table,
+body.spr-enabled .spr-spread-sheet-body table {
+  --table-background: var(--spr-table-bg);
+  --table-header-background: var(--spr-table-th-bg);
+  --table-row-alt-background: transparent;
+  --table-row-alt-background-hover: transparent;
+  --table-column-alt-background: transparent;
+  --table-border-color: var(--spr-table-border);
+  --spr-tbl-fs: 13px;
+  --spr-tbl-th-fs: 12.5px;
+  --spr-tbl-lh: 1.56;
+  --spr-tbl-py: 9px;
+  --spr-tbl-px: 12px;
+  --spr-tbl-col1-min: 84px;
+  box-sizing: border-box;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--spr-tbl-fs);
+  line-height: var(--spr-tbl-lh);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--spr-table-bg);
+  border: 0.5px solid var(--spr-table-border);
+  border-radius: var(--spr-paper-radius, 0px);
+}
+
+@container (max-width: 680px) {
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table,
+  body.spr-enabled .spr-export-paper table,
+  body.spr-enabled .spr-spread-sheet-body table {
+    --spr-tbl-fs: 12.25px;
+    --spr-tbl-th-fs: 11.75px;
+    --spr-tbl-lh: 1.5;
+    --spr-tbl-py: 7px;
+    --spr-tbl-px: 9px;
+    --spr-tbl-col1-min: 72px;
+  }
+
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-export-paper table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child {
+    max-width: 124px;
+  }
+}
+
+@container (max-width: 520px) {
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table,
+  body.spr-enabled .spr-export-paper table,
+  body.spr-enabled .spr-spread-sheet-body table {
+    --spr-tbl-fs: 11.75px;
+    --spr-tbl-th-fs: 11.25px;
+    --spr-tbl-lh: 1.46;
+    --spr-tbl-py: 6px;
+    --spr-tbl-px: 8px;
+    --spr-tbl-col1-min: 64px;
+  }
+
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-export-paper table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child {
+    max-width: 108px;
+  }
+}
+
+/* Auto-sized tables fill 100% when narrow, yet expand naturally for smooth horizontal scroll on wide 5+ col tables.
+   Yields 100% to Table Column Resizer when [data-column-widths] is present. */
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]),
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper > table:not([data-column-widths]),
+body.spr-enabled .spr-export-paper table:not([data-column-widths]),
+body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) {
+  width: auto;
+  min-width: 100%;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody,
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody > tr,
+body.spr-enabled .spr-export-paper table > tbody,
+body.spr-enabled .spr-export-paper table > tbody > tr,
+body.spr-enabled .spr-spread-sheet-body table > tbody,
+body.spr-enabled .spr-spread-sheet-body table > tbody > tr {
+  background-color: transparent;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table :is(th, td) .table-cell-wrapper {
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > thead > tr > th,
+body.spr-enabled .spr-export-paper table > thead > tr > th,
+body.spr-enabled .spr-spread-sheet-body table > thead > tr > th {
+  background-color: var(--spr-table-th-bg);
+  color: var(--table-header-color);
+  font-size: var(--spr-tbl-th-fs);
+  font-weight: 620;
+  line-height: 1.4;
+  text-align: left;
+  vertical-align: middle;
+  padding: var(--spr-tbl-py) var(--spr-tbl-px);
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  border: none;
+  border-radius: 0;
+  border-bottom: 0.5px solid var(--spr-table-border);
+  border-right: 0.5px solid var(--spr-table-col-border);
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > thead > tr > th:last-child,
+body.spr-enabled .spr-export-paper table > thead > tr > th:last-child,
+body.spr-enabled .spr-spread-sheet-body table > thead > tr > th:last-child {
+  border-right: none;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) div:not([dir="rtl"]) > table:not([dir="rtl"]) > tbody > tr > td,
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody > tr > td,
+body.spr-enabled .spr-export-paper table > tbody > tr > td,
+body.spr-enabled .spr-spread-sheet-body table > tbody > tr > td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--spr-tbl-py) var(--spr-tbl-px);
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 0.5px solid var(--spr-table-row-border);
+  border-right: 0.5px solid var(--spr-table-col-border);
+  word-break: normal;
+  overflow-wrap: break-word;
+  transition: background-color 0.12s ease;
+}
+
+/* Subtle first-column visual anchor on 3+ column comparison tables */
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table tr:has(> :nth-child(3)) > :first-child,
+body.spr-enabled .spr-export-paper table tr:has(> :nth-child(3)) > :first-child,
+body.spr-enabled .spr-spread-sheet-body table tr:has(> :nth-child(3)) > :first-child {
+  min-width: var(--spr-tbl-col1-min);
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody > tr:has(> td:nth-child(3)) > td:first-child,
+body.spr-enabled .spr-export-paper table > tbody > tr:has(> td:nth-child(3)) > td:first-child,
+body.spr-enabled .spr-spread-sheet-body table > tbody > tr:has(> td:nth-child(3)) > td:first-child {
+  background-color: var(--spr-table-first-col-bg);
+  font-weight: 560;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody > tr:hover > td,
+body.spr-enabled .spr-spread-sheet-body table > tbody > tr:hover > td {
+  background-color: var(--spr-table-row-hover);
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) div:not([dir="rtl"]) > table:not([dir="rtl"]) > tbody > tr > td:last-child,
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody > tr > td:last-child,
+body.spr-enabled .spr-export-paper table > tbody > tr > td:last-child,
+body.spr-enabled .spr-spread-sheet-body table > tbody > tr > td:last-child {
+  border-right: none;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody > tr:last-child > td,
+body.spr-enabled .spr-export-paper table > tbody > tr:last-child > td,
+body.spr-enabled .spr-spread-sheet-body table > tbody > tr:last-child > td {
+  border-bottom: none;
+}
+
+/* Lightweight borderless inline code inside dense table cells */
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table :not(pre) > code,
+body.spr-enabled .spr-export-paper table :not(pre) > code,
+body.spr-enabled .spr-spread-sheet-body table :not(pre) > code,
+body.spr-enabled .cm-table-widget span.cm-inline-code {
+  font-size: 0.88em;
+  padding: 0.5px 4px;
+  border: none;
+  border-radius: 3px;
+  background-color: var(--spr-code-bg);
+  overflow-wrap: anywhere;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table th :not(pre) > code,
+body.spr-enabled .spr-export-paper table th :not(pre) > code,
+body.spr-enabled .spr-spread-sheet-body table th :not(pre) > code,
+body.spr-enabled .cm-table-widget th span.cm-inline-code {
+  padding: 0;
+  background-color: transparent;
+  font-size: 0.94em;
+  font-weight: 600;
+}
+
+/* Callout palette */
+body.spr-enabled .callout {
+  margin: 16px 0;
+  padding: 11px 15px;
+  border-radius: var(--spr-radius-card);
+  border: none;
+  border-left: 3.5px solid rgba(var(--callout-color), 0.9);
+  background-color: rgba(var(--callout-color), 0.075);
+}
+
+body.spr-enabled .callout[data-callout="note"],
+body.spr-enabled .callout[data-callout="info"] { --callout-color: 9, 105, 218; }
+body.spr-enabled .callout[data-callout="tip"],
+body.spr-enabled .callout[data-callout="success"] { --callout-color: 61, 122, 94; }
+body.spr-enabled .callout[data-callout="important"],
+body.spr-enabled .callout[data-callout="abstract"] { --callout-color: 130, 80, 223; }
+body.spr-enabled .callout[data-callout="warning"],
+body.spr-enabled .callout[data-callout="caution"] { --callout-color: 191, 135, 0; }
+body.spr-enabled .callout[data-callout="danger"],
+body.spr-enabled .callout[data-callout="error"] { --callout-color: 207, 34, 46; }
+
+/* Slim macOS translucent scrollbars */
+body.spr-enabled ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+  background-color: transparent;
+}
+
+body.spr-enabled ::-webkit-scrollbar-track,
+body.spr-enabled ::-webkit-scrollbar-corner {
+  background-color: transparent;
+}
+
+body.spr-enabled ::-webkit-scrollbar-thumb {
+  background-color: var(--spr-scrollbar);
+  border-radius: 99px;
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
+
+body.spr-enabled ::-webkit-scrollbar-thumb:hover,
+body.spr-enabled ::-webkit-scrollbar-thumb:active {
+  background-color: var(--spr-scrollbar-hover);
+}

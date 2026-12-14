@@ -1,11 +1,11 @@
 import type SafariPaperReaderPlugin from "./main";
 import { DEFAULT_SETTINGS } from "./settings";
+import { SHEET_COL_GAP, computeTwoColSheetPadX } from "./sheetMetrics";
 
 const SINGLE_MIN_WIDTH = 560;
 const SINGLE_MAX_WIDTH = 1800;
 const SPREAD_MIN_WIDTH = 800;
 const SPREAD_MAX_WIDTH = 2200;
-const SPREAD_COL_GAP = 16;
 const EDGE_HIT_PX = 9;
 
 type ResizeMode = "single" | "spread";
@@ -80,7 +80,7 @@ export class PaperEdgeResizer {
 
   private findEdgeHit(clientX: number, clientY: number): PaperEdgeHit | null {
     const el = document.elementFromPoint(clientX, clientY);
-    if (!(el instanceof HTMLElement)) return null;
+    if (!el || typeof el.instanceOf !== "function" || !el.instanceOf(HTMLElement)) return null;
     if (el.closest(".spr-toc-host, .modal-container, .menu")) return null;
 
     const leafContent = el.closest<HTMLElement>('.workspace-leaf-content[data-type="markdown"]');
@@ -92,7 +92,7 @@ export class PaperEdgeResizer {
     const viewRect = viewContent.getBoundingClientRect();
     if (clientY < viewRect.top || clientY > viewRect.bottom) return null;
 
-    // Two-page continuous reading mode: drag either outer edge of .spr-spread-rows to resize both sheets together
+    // Paginated reading mode (single-column or two-page spread): drag either outer edge of .spr-spread-rows
     if (leafContent.hasClass("spr-spread-active")) {
       const overlayEl = viewContent.querySelector<HTMLElement>(":scope > .spr-spread-overlay");
       const rowsEl = overlayEl?.querySelector<HTMLElement>(":scope > .spr-spread-rows");
@@ -107,11 +107,13 @@ export class PaperEdgeResizer {
         return null;
       }
 
+      const resizeMode: ResizeMode = overlayEl.hasClass("is-single-paginated") ? "single" : "spread";
+
       if (Math.abs(clientX - rect.left) <= EDGE_HIT_PX) {
-        return { mode: "spread", target: rowsEl, overlayEl, viewContent, viewRect, rect, side: "left" };
+        return { mode: resizeMode, target: rowsEl, overlayEl, viewContent, viewRect, rect, side: "left" };
       }
       if (Math.abs(clientX - rect.right) <= EDGE_HIT_PX) {
-        return { mode: "spread", target: rowsEl, overlayEl, viewContent, viewRect, rect, side: "right" };
+        return { mode: resizeMode, target: rowsEl, overlayEl, viewContent, viewRect, rect, side: "right" };
       }
       return null;
     }
@@ -152,7 +154,7 @@ export class PaperEdgeResizer {
   private formatBadgeText(mode: ResizeMode, totalWidth: number, isReset = false, isTwoCol = true): string {
     const suffix = isReset ? " · Reset" : "";
     if (mode === "spread" && isTwoCol) {
-      const perSheet = Math.floor((totalWidth - SPREAD_COL_GAP) / 2);
+      const perSheet = Math.floor((totalWidth - SHEET_COL_GAP) / 2);
       return `${totalWidth} px (${perSheet} × 2)${suffix}`;
     }
     return `${totalWidth} px${suffix}`;
@@ -227,8 +229,8 @@ export class PaperEdgeResizer {
 
       // Keep inner horizontal sheet padding smoothly proportional during live drag (matches post-drop pagination)
       if (overlayEl) {
-        const sheetW = Math.floor((nextWidth - SPREAD_COL_GAP) / 2);
-        const sheetPadX = Math.round(Math.max(22, Math.min(42, sheetW * 0.064)));
+        const sheetW = Math.floor((nextWidth - SHEET_COL_GAP) / 2);
+        const sheetPadX = computeTwoColSheetPadX(sheetW);
         overlayEl.style.setProperty("--spr-sheet-pad-x", `${sheetPadX}px`);
       }
 

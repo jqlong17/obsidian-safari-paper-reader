@@ -1,16 +1,37 @@
 import { Component, Keymap, MarkdownRenderer, MarkdownView, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type SafariPaperReaderPlugin from "./main";
-import { applySmartTableSizingInContainer, enhanceTablesInContainer } from "./tableEnhancer";
-import { enhanceTreeBlocksInContainer } from "./treeBlockRenderer";
+import {
+  buildRowsFragment,
+  paginateMeasuredBlocks,
+  prepareBlocksForPagination
+} from "./domPaginator";
+import { splitMarkdownBlocks } from "./markdownBlocks";
+import {
+  PaginatedLayoutMode,
+  SheetMetrics,
+  computeSheetMetrics
+} from "./sheetMetrics";
+import {
+  ActiveInlineEditor,
+  SpreadInlineEditorHost,
+  openInlineBlockEditor,
+  openInlineTableCellEditor,
+  toggleTaskCheckboxInBlock
+} from "./spreadInlineEditor";
+import { enhanceTablesInContainer } from "./tableEnhancer";
+
+export type { PaginatedLayoutMode };
 
 interface LeafActionMount {
   leaf: WorkspaceLeaf;
-  buttonEl: HTMLButtonElement;
+  paginateButtonEl: HTMLButtonElement;
+  spreadButtonEl: HTMLButtonElement;
   actionsEl: HTMLElement;
 }
 
 interface LeafSpreadState {
   leaf: WorkspaceLeaf;
+  mode: PaginatedLayoutMode;
   filePath: string;
   overlayEl: HTMLDivElement;
   rowsEl: HTMLDivElement;
@@ -20,33 +41,16 @@ interface LeafSpreadState {
   lastMarkdown: string;
   lastLayoutKey: string;
   renderNonce: number;
+  activeEditor: ActiveInlineEditor | null;
 }
 
-interface SheetMetrics {
-  colsPerRow: number;
-  colGap: number;
-  rowGap: number;
-  sheetW: number;
-  sheetPadX: number;
-  sheetPadY: number;
-  footerBottom: number;
-  sheetMinH: number;
-  bodyW: number;
-  pageBodyBudget: number;
-}
-
-const TWO_COL_MIN_ROWS_WIDTH = 780;
-const SHEET_COL_GAP = 16;
-const SHEET_MIN_H = 580;
-const SHEET_MAX_H = 1440;
-const SHEET_MAX_ASPECT_RATIO = 1.62;
-const SHEET_BUDGET_BUFFER = 4;
 const RESIZE_DEBOUNCE_MS = 120;
 
 export class DualColumnSpreadManager {
   private plugin: SafariPaperReaderPlugin;
   private actions = new Map<WorkspaceLeaf, LeafActionMount>();
   private spreads = new Map<WorkspaceLeaf, LeafSpreadState>();
+  private twoColLeaves = new Set<WorkspaceLeaf>();
 
   constructor(plugin: SafariPaperReaderPlugin) {
     this.plugin = plugin;
@@ -55,18 +59,20 @@ export class DualColumnSpreadManager {
       this.handleKeydown(e);
     });
 
-    // Exit dual-column mode cleanly when user clicks Obsidian's native reading/edit toggle.
+    // Exit paginated overlay cleanly when user clicks Obsidian's native reading/edit toggle.
     // Use capture phase so if the underlying view is ALREADY in editing mode ("source"),
-    // clicking the toggle exits the read-only spread straight into editing instead of
-    // letting Obsidian flip the underlying note into Reading View.
+    // clicking the toggle exits the overlay straight into editing instead of letting Obsidian
+    // flip the underlying note into Reading View.
     this.plugin.registerDomEvent(
       document,
       "click",
       (e: MouseEvent) => {
         const target = e.target;
-        if (!target || typeof (target as Node).instanceOf !== "function" || !(target as Node).instanceOf(HTMLElement)) return;
+        if (!target || typeof (target as Node).instanceOf !== "function" || !(target as Node).instanceOf(HTMLElement)) {
+          return;
+        }
         const targetEl = target as HTMLElement;
-        if (targetEl.closest(".spr-spread-action")) return;
+        if (targetEl.closest(".spr-spread-action, .spr-paginate-action")) return;
         const otherAction = targetEl.closest<HTMLElement>(".view-header > .view-actions > .view-action");
         if (!otherAction) return;
         const leafContent = otherAction.closest(".workspace-leaf-content");
@@ -87,6 +93,7 @@ export class DualColumnSpreadManager {
                 e.preventDefault();
                 e.stopPropagation();
               }
+              this.twoColLeaves.delete(leaf);
               this.closeSpread(leaf);
               this.syncButtonState(leaf);
               if (alreadyEditing) {
@@ -105,45 +112,65 @@ export class DualColumnSpreadManager {
     for (const leaf of Array.from(this.spreads.keys())) {
       this.closeSpread(leaf);
     }
+    this.twoColLeaves.clear();
     for (const mount of this.actions.values()) {
-      mount.buttonEl.remove();
+      mount.paginateButtonEl.remove();
+      mount.spreadButtonEl.remove();
     }
     this.actions.clear();
   }
 
+  private resolveDesiredMode(leaf: WorkspaceLeaf, view: MarkdownView): PaginatedLayoutMode | null {
+    if (!this.plugin.settings.enabled) return null;
+    if (!view.file) return null;
+
+    // Two-column mode is always paginated AND directly editable in-place (even on blank notes)
+    if (this.twoColLeaves.has(leaf)) {
+      return "two-col";
+    }
+
+    // Single-column in Editing View ("source") is natively paginated live by CM6 (src/cmPaginator.ts).
+    // Single-column in Reading View ("preview") uses the same discrete sheet overlay when enabled.
+    if (view.getMode() === "preview") {
+      return this.plugin.settings.singleColumnPaginated ? "single" : null;
+    }
+
+    return null;
+  }
+
   syncAllLeaves(): void {
     const validLeaves = new Set<WorkspaceLeaf>();
-    const shouldShowButton = this.plugin.settings.enabled && this.plugin.settings.showSpreadButton;
+    const shouldShowButtons = this.plugin.settings.enabled && this.plugin.settings.showSpreadButton;
 
     this.plugin.app.workspace.iterateAllLeaves((leaf) => {
       if (!(leaf.view instanceof MarkdownView)) return;
       validLeaves.add(leaf);
 
-      if (shouldShowButton) {
-        this.ensureActionButton(leaf, leaf.view);
+      if (shouldShowButtons) {
+        this.ensureActionButtons(leaf, leaf.view);
       } else {
-        this.removeActionButton(leaf);
+        this.removeActionButtons(leaf);
       }
 
-      if (!this.plugin.settings.enabled) {
-        if (this.spreads.has(leaf)) {
+      const desiredMode = this.resolveDesiredMode(leaf, leaf.view);
+      const activeSpread = this.spreads.get(leaf);
+      const currentFile = leaf.view.file;
+
+      if (!desiredMode || !currentFile) {
+        if (activeSpread) {
           this.closeSpread(leaf);
         }
-        return;
-      }
-
-      const activeSpread = this.spreads.get(leaf);
-      if (activeSpread) {
-        const currentFile = leaf.view.file;
-        if (!currentFile) {
-          this.closeSpread(leaf);
-        } else if (currentFile.path !== activeSpread.filePath) {
-          // Switching to a newly created blank note should exit read-only spread so user can type immediately
-          if (currentFile.stat.size === 0) {
-            this.closeSpread(leaf);
-          } else {
-            void this.renderSpreadContent(activeSpread, currentFile, true, true);
-          }
+      } else if (!activeSpread) {
+        this.openSpread(leaf, leaf.view, currentFile, desiredMode);
+      } else {
+        const modeChanged = activeSpread.mode !== desiredMode;
+        const fileChanged = currentFile.path !== activeSpread.filePath;
+        if (modeChanged) {
+          activeSpread.mode = desiredMode;
+          activeSpread.overlayEl.toggleClass("is-single-paginated", desiredMode === "single");
+        }
+        if (fileChanged) {
+          void this.renderSpreadContent(activeSpread, currentFile, true, true);
         } else {
           void this.renderSpreadContent(activeSpread, currentFile, false, false);
         }
@@ -154,7 +181,7 @@ export class DualColumnSpreadManager {
 
     for (const leaf of Array.from(this.actions.keys())) {
       if (!validLeaves.has(leaf)) {
-        this.removeActionButton(leaf);
+        this.removeActionButtons(leaf);
       }
     }
     for (const leaf of Array.from(this.spreads.keys())) {
@@ -162,12 +189,15 @@ export class DualColumnSpreadManager {
         this.closeSpread(leaf);
       }
     }
+    for (const leaf of Array.from(this.twoColLeaves)) {
+      if (!validLeaves.has(leaf)) this.twoColLeaves.delete(leaf);
+    }
   }
 
   refreshFile(file: TFile): void {
     if (!this.plugin.settings.enabled) return;
     for (const state of this.spreads.values()) {
-      if (state.filePath === file.path) {
+      if (state.filePath === file.path && !state.activeEditor) {
         void this.renderSpreadContent(state, file, false, true);
       }
     }
@@ -179,18 +209,44 @@ export class DualColumnSpreadManager {
     this.toggleLeaf(view.leaf);
   }
 
+  toggleActiveLeafSinglePagination(): void {
+    const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) return;
+    void this.toggleSinglePagination(view.leaf);
+  }
+
   toggleLeaf(leaf: WorkspaceLeaf): void {
     if (!this.plugin.settings.enabled) return;
     if (!(leaf.view instanceof MarkdownView)) return;
 
-    if (this.spreads.has(leaf)) {
-      this.closeSpread(leaf);
+    if (this.twoColLeaves.has(leaf)) {
+      this.twoColLeaves.delete(leaf);
     } else {
-      const file = leaf.view.file;
-      if (!file) return;
-      this.openSpread(leaf, leaf.view, file);
+      if (!leaf.view.file) return;
+      this.twoColLeaves.add(leaf);
     }
-    this.syncButtonState(leaf);
+    this.syncAllLeaves();
+  }
+
+  async toggleSinglePagination(leaf: WorkspaceLeaf): Promise<void> {
+    if (!this.plugin.settings.enabled) return;
+    if (!(leaf.view instanceof MarkdownView)) return;
+
+    if (this.twoColLeaves.has(leaf)) {
+      // Leaving two-column spread into single-column paginated mode
+      this.twoColLeaves.delete(leaf);
+      if (!this.plugin.settings.singleColumnPaginated) {
+        this.plugin.settings.singleColumnPaginated = true;
+        await this.plugin.saveSettings();
+        return;
+      }
+      this.syncAllLeaves();
+      return;
+    }
+
+    // Uniformly toggles single-column paginated <-> infinite height across BOTH Editing View (CM6) and Reading View
+    this.plugin.settings.singleColumnPaginated = !this.plugin.settings.singleColumnPaginated;
+    await this.plugin.saveSettings();
   }
 
   isLeafInSpread(leaf: WorkspaceLeaf): boolean {
@@ -202,64 +258,121 @@ export class DualColumnSpreadManager {
     return view ? this.spreads.has(view.leaf) : false;
   }
 
-  private ensureActionButton(leaf: WorkspaceLeaf, view: MarkdownView): void {
+  isActiveLeafInTwoCol(): boolean {
+    const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
+    return view ? this.spreads.get(view.leaf)?.mode === "two-col" : false;
+  }
+
+  private ensureActionButtons(leaf: WorkspaceLeaf, view: MarkdownView): void {
     const actionsEl = view.containerEl.querySelector<HTMLElement>(":scope > .view-header > .view-actions");
     if (!actionsEl) return;
 
     const existing = this.actions.get(leaf);
-    if (existing && existing.buttonEl.isConnected && existing.actionsEl === actionsEl) {
+    if (
+      existing &&
+      existing.paginateButtonEl.isConnected &&
+      existing.spreadButtonEl.isConnected &&
+      existing.actionsEl === actionsEl
+    ) {
       this.syncButtonState(leaf);
       return;
     }
 
     if (existing) {
-      existing.buttonEl.remove();
+      existing.paginateButtonEl.remove();
+      existing.spreadButtonEl.remove();
       this.actions.delete(leaf);
     }
 
-    const btn = createEl("button", {
+    const paginateBtn = createEl("button", {
+      type: "button",
+      cls: "clickable-icon view-action spr-paginate-action"
+    });
+    setIcon(paginateBtn, "files");
+    paginateBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void this.toggleSinglePagination(leaf);
+    });
+
+    const spreadBtn = createEl("button", {
       type: "button",
       cls: "clickable-icon view-action spr-spread-action"
     });
-    setIcon(btn, "columns-2");
-
-    btn.addEventListener("click", (e) => {
+    setIcon(spreadBtn, "columns-2");
+    spreadBtn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       this.toggleLeaf(leaf);
     });
 
-    // Place immediately to the left of the reading/edit icon
-    if (actionsEl.firstChild) {
-      actionsEl.insertBefore(btn, actionsEl.firstChild);
+    // Order in .view-actions (left to right): [Single-column paginated/infinite] [Two-page spread] [Native reading/edit]
+    const anchor = actionsEl.firstChild;
+    if (anchor) {
+      actionsEl.insertBefore(paginateBtn, anchor);
+      actionsEl.insertBefore(spreadBtn, anchor);
     } else {
-      actionsEl.appendChild(btn);
+      actionsEl.appendChild(paginateBtn);
+      actionsEl.appendChild(spreadBtn);
     }
 
-    this.actions.set(leaf, { leaf, buttonEl: btn, actionsEl });
+    this.actions.set(leaf, {
+      leaf,
+      paginateButtonEl: paginateBtn,
+      spreadButtonEl: spreadBtn,
+      actionsEl
+    });
     this.syncButtonState(leaf);
   }
 
-  private removeActionButton(leaf: WorkspaceLeaf): void {
+  private removeActionButtons(leaf: WorkspaceLeaf): void {
     const mount = this.actions.get(leaf);
     if (!mount) return;
-    mount.buttonEl.remove();
+    mount.paginateButtonEl.remove();
+    mount.spreadButtonEl.remove();
     this.actions.delete(leaf);
   }
 
   private syncButtonState(leaf: WorkspaceLeaf): void {
     const mount = this.actions.get(leaf);
     if (!mount) return;
-    const active = this.spreads.has(leaf);
-    mount.buttonEl.toggleClass("is-active", active);
-    mount.buttonEl.setAttribute(
+
+    const activeState = this.spreads.get(leaf);
+    const isTwoCol = activeState?.mode === "two-col";
+    const isSinglePaginated = !isTwoCol && this.plugin.settings.singleColumnPaginated;
+
+    mount.spreadButtonEl.toggleClass("is-active", isTwoCol);
+    mount.spreadButtonEl.setAttribute(
       "aria-label",
-      active ? "Exit two-page continuous view" : "Two-page continuous view"
+      isTwoCol ? "Exit two-page paginated view" : "Two-page paginated view (editable)"
     );
-    mount.buttonEl.setAttribute("aria-pressed", active ? "true" : "false");
+    mount.spreadButtonEl.setAttribute("aria-pressed", isTwoCol ? "true" : "false");
+
+    mount.paginateButtonEl.toggleClass("is-active", isSinglePaginated);
+    mount.paginateButtonEl.setAttribute("aria-pressed", isSinglePaginated ? "true" : "false");
+    setIcon(mount.paginateButtonEl, isSinglePaginated || isTwoCol ? "files" : "scroll-text");
+
+    if (isTwoCol) {
+      mount.paginateButtonEl.setAttribute("aria-label", "Switch to single-column paginated view");
+    } else if (isSinglePaginated) {
+      mount.paginateButtonEl.setAttribute(
+        "aria-label",
+        "Paginated pages (switch to infinite height)"
+      );
+    } else {
+      mount.paginateButtonEl.setAttribute(
+        "aria-label",
+        "Infinite height (switch to paginated pages)"
+      );
+    }
   }
 
-  private openSpread(leaf: WorkspaceLeaf, view: MarkdownView, file: TFile): void {
+  private openSpread(
+    leaf: WorkspaceLeaf,
+    view: MarkdownView,
+    file: TFile,
+    mode: PaginatedLayoutMode
+  ): void {
     const viewContent = view.containerEl.querySelector<HTMLElement>(":scope > .view-content");
     if (!viewContent) return;
 
@@ -267,7 +380,9 @@ export class DualColumnSpreadManager {
 
     view.containerEl.addClass("spr-spread-active");
 
-    const overlayEl = viewContent.createDiv({ cls: "spr-spread-overlay" });
+    const overlayEl = viewContent.createDiv({
+      cls: mode === "single" ? "spr-spread-overlay is-single-paginated" : "spr-spread-overlay"
+    });
     overlayEl.setAttribute("tabindex", "-1");
     const rowsEl = overlayEl.createDiv({ cls: "spr-spread-rows" });
 
@@ -276,6 +391,7 @@ export class DualColumnSpreadManager {
 
     const state: LeafSpreadState = {
       leaf,
+      mode,
       filePath: file.path,
       overlayEl,
       rowsEl,
@@ -284,7 +400,8 @@ export class DualColumnSpreadManager {
       resizeTimer: null,
       lastMarkdown: "",
       lastLayoutKey: "",
-      renderNonce: 0
+      renderNonce: 0,
+      activeEditor: null
     };
 
     rowsEl.addEventListener("click", (e: MouseEvent) => {
@@ -294,7 +411,9 @@ export class DualColumnSpreadManager {
     state.resizeObserver.observe(overlayEl);
     this.spreads.set(leaf, state);
 
-    overlayEl.focus({ preventScroll: true });
+    if (mode === "two-col") {
+      overlayEl.focus({ preventScroll: true });
+    }
     void this.renderSpreadContent(state, file, true, true);
   }
 
@@ -302,6 +421,10 @@ export class DualColumnSpreadManager {
     const state = this.spreads.get(leaf);
     if (!state) return;
 
+    if (state.activeEditor) {
+      state.activeEditor.cancel();
+      state.activeEditor = null;
+    }
     if (state.resizeTimer !== null) {
       window.clearTimeout(state.resizeTimer);
       state.resizeTimer = null;
@@ -317,65 +440,25 @@ export class DualColumnSpreadManager {
   }
 
   private scheduleResizeRelayout(state: LeafSpreadState): void {
+    if (state.activeEditor) return;
     if (state.resizeTimer !== null) {
       window.clearTimeout(state.resizeTimer);
     }
     state.resizeTimer = window.setTimeout(() => {
       state.resizeTimer = null;
-      if (!state.overlayEl.isConnected) return;
+      if (!state.overlayEl.isConnected || state.activeEditor) return;
       const file = state.leaf.view instanceof MarkdownView ? state.leaf.view.file : null;
       if (!file) return;
       void this.renderSpreadContent(state, file, false, false);
     }, RESIZE_DEBOUNCE_MS);
   }
 
-  private computeMetrics(overlayEl: HTMLElement): SheetMetrics | null {
-    const overlayW = Math.floor(overlayEl.clientWidth);
-    const overlayH = Math.floor(overlayEl.clientHeight);
-    if (overlayW <= 0 || overlayH <= 0) return null;
-
-    const sidePad = Math.round(Math.max(16, Math.min(32, overlayW * 0.024)));
-    const availableW = Math.max(300, overlayW - sidePad * 2);
-    const rowsW = Math.min(availableW, this.plugin.settings.spreadMaxWidth);
-    const colsPerRow = rowsW >= TWO_COL_MIN_ROWS_WIDTH ? 2 : 1;
-    const colGap = colsPerRow === 2 ? SHEET_COL_GAP : 0;
-    const sheetW = colsPerRow === 2 ? Math.floor((rowsW - colGap) / 2) : rowsW;
-    const sheetPadX = Math.round(Math.max(22, Math.min(42, sheetW * 0.064)));
-    const bodyW = Math.max(200, sheetW - sheetPadX * 2);
-
-    // Resolution-adaptive page height:
-    // - On laptops & large landscape monitors: fills one full spread comfortably inside the viewport height
-    // - On portrait/narrow screens: caps height to 1.62x sheet width so pages keep classic book proportions
-    const fitViewportH = overlayH - 44;
-    const aspectMaxH = Math.round(sheetW * SHEET_MAX_ASPECT_RATIO);
-    const sheetMinH = Math.round(
-      Math.max(SHEET_MIN_H, Math.min(fitViewportH, aspectMaxH, SHEET_MAX_H))
-    );
-    const sheetPadY = Math.round(Math.max(36, Math.min(56, sheetMinH * 0.052)));
-    const footerBottom = Math.round(Math.max(12, sheetPadY * 0.34));
-    const rowGap = overlayH >= 1100 ? 24 : 20;
-    const pageBodyBudget = Math.max(360, sheetMinH - sheetPadY * 2 - SHEET_BUDGET_BUFFER);
-
-    return {
-      colsPerRow,
-      colGap,
-      rowGap,
-      sheetW,
-      sheetPadX,
-      sheetPadY,
-      footerBottom,
-      sheetMinH,
-      bodyW,
-      pageBodyBudget
-    };
-  }
-
-  private makeLayoutKey(m: SheetMetrics): string {
+  private makeLayoutKey(m: SheetMetrics, mode: PaginatedLayoutMode): string {
     const s = this.plugin.settings;
     // Bucket width/height slightly so tiny sub-pixel shifts don't re-paginate unnecessarily
     const wBucket = Math.round(m.bodyW / 4);
     const hBucket = Math.round(m.pageBodyBudget / 12);
-    return `${wBucket}|${hBucket}|${m.colsPerRow}|${s.fontSize}|${s.lineHeight}|${s.smartHideInlineTitle}|${s.hidePropertiesInDocument}|${s.beautifyTreeBlocks}`;
+    return `${mode}|${wBucket}|${hBucket}|${m.colsPerRow}|${m.sheetPadX}|${s.fontSize}|${s.lineHeight}|${s.smartHideInlineTitle}|${s.hidePropertiesInDocument}|${s.beautifyTreeBlocks}`;
   }
 
   private async renderSpreadContent(
@@ -384,10 +467,17 @@ export class DualColumnSpreadManager {
     resetScroll: boolean,
     forceReread: boolean
   ): Promise<void> {
-    const metrics = this.computeMetrics(state.overlayEl);
+    const metrics = computeSheetMetrics({
+      containerWidth: state.overlayEl.clientWidth,
+      containerHeight: state.overlayEl.clientHeight,
+      mode: state.mode,
+      paperWidth: this.plugin.settings.paperWidth,
+      paperPaddingX: this.plugin.settings.paperPaddingX,
+      spreadMaxWidth: this.plugin.settings.spreadMaxWidth
+    });
     if (!metrics) return;
 
-    const layoutKey = this.makeLayoutKey(metrics);
+    const layoutKey = this.makeLayoutKey(metrics, state.mode);
     if (!forceReread && state.filePath === file.path && state.lastLayoutKey === layoutKey) {
       return;
     }
@@ -438,20 +528,58 @@ export class DualColumnSpreadManager {
         titleEl.setText(file.basename);
       }
 
-      await MarkdownRenderer.render(
-        this.plugin.app,
-        markdown,
-        measureEl,
-        file.path,
-        state.component
-      );
-      if (nonce !== state.renderNonce || !state.overlayEl.isConnected) {
-        measureEl.remove();
-        return;
+      if (state.mode === "two-col") {
+        // Render block-by-block with exact 0-based source line coordinates so any block is directly editable in-place
+        const sourceBlocks = splitMarkdownBlocks(markdown).filter((b) => !b.isFrontmatter);
+        if (sourceBlocks.length === 0) {
+          const emptyEl = measureEl.createDiv({
+            cls: "spr-empty-prompt",
+            text: "点击此处开始输入正文…"
+          });
+          emptyEl.setAttribute("data-spr-append", "1");
+        } else {
+          for (const block of sourceBlocks) {
+            const temp = createDiv();
+            await MarkdownRenderer.render(
+              this.plugin.app,
+              block.raw,
+              temp,
+              file.path,
+              state.component
+            );
+            if (nonce !== state.renderNonce || !state.overlayEl.isConnected) {
+              measureEl.remove();
+              return;
+            }
+            const renderedChildren = Array.from(temp.children).filter(
+              (n): n is HTMLElement => n.instanceOf(HTMLElement)
+            );
+            for (const child of renderedChildren) {
+              child.addClass("spr-editable-block");
+              child.setAttribute("data-spr-src-start", String(block.startLine));
+              child.setAttribute("data-spr-src-end", String(block.endLine));
+              measureEl.appendChild(child);
+            }
+          }
+        }
+      } else {
+        await MarkdownRenderer.render(
+          this.plugin.app,
+          markdown,
+          measureEl,
+          file.path,
+          state.component
+        );
+        if (nonce !== state.renderNonce || !state.overlayEl.isConnected) {
+          measureEl.remove();
+          return;
+        }
       }
 
-      // Normalize tables & remove hidden frontmatter containers before measuring
-      this.prepareBlocksForPagination(measureEl);
+      prepareBlocksForPagination(measureEl, {
+        beautifyTreeBlocks: this.plugin.settings.beautifyTreeBlocks,
+        hidePropertiesInDocument: this.plugin.settings.hidePropertiesInDocument
+      });
 
       // Let fonts, callouts, and Mermaid SVGs settle one frame before measuring heights
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
@@ -476,13 +604,12 @@ export class DualColumnSpreadManager {
         }
       }
 
-      // Paginate measured blocks into discrete sheets
-      const pages = this.paginateMeasuredBlocks(measureEl, metrics.pageBodyBudget);
+      const pages = paginateMeasuredBlocks(measureEl, metrics.pageBodyBudget);
       measureEl.remove();
 
       if (nonce !== state.renderNonce || !state.overlayEl.isConnected) return;
 
-      const fragment = this.buildRowsFragment(pages, metrics.colsPerRow);
+      const fragment = buildRowsFragment(pages, metrics.colsPerRow);
       state.rowsEl.replaceChildren(fragment);
       enhanceTablesInContainer(state.rowsEl);
       state.lastLayoutKey = pendingImgWatch ? "" : layoutKey;
@@ -498,358 +625,145 @@ export class DualColumnSpreadManager {
     }
   }
 
-  private prepareBlocksForPagination(container: HTMLElement): void {
-    if (this.plugin.settings.beautifyTreeBlocks) {
-      enhanceTreeBlocksInContainer(container);
-    }
-
-    // Drop hidden metadata/frontmatter cards so they don't occupy phantom space
-    if (this.plugin.settings.hidePropertiesInDocument) {
-      const metas = Array.from(container.querySelectorAll(".metadata-container, .frontmatter-container"));
-      for (const meta of metas) {
-        meta.remove();
-      }
-    }
-
-    // Wrap tables in a non-scrolling shell + horizontal scroller so wide tables show edge fade & sticky first column
-    const tables = Array.from(container.querySelectorAll<HTMLTableElement>("table"));
-    for (const table of tables) {
-      if (table.closest(".spr-spread-table-shell")) continue;
-
-      const existingScroller = table.parentElement?.matches(".spr-spread-table-wrap, .table-wrapper")
-        ? table.parentElement
-        : null;
-
-      const shell = createDiv({ cls: "spr-table-shell spr-spread-table-shell" });
-
-      if (existingScroller) {
-        existingScroller.addClass("spr-spread-table-wrap");
-        existingScroller.parentNode?.insertBefore(shell, existingScroller);
-        shell.appendChild(existingScroller);
-      } else {
-        const scroller = createDiv({ cls: "spr-spread-table-wrap" });
-        table.parentNode?.insertBefore(shell, table);
-        scroller.appendChild(table);
-        shell.appendChild(scroller);
-      }
-    }
-
-    // Apply content-aware min column widths before measuring pagination heights
-    applySmartTableSizingInContainer(container);
-  }
-
-  private paginateMeasuredBlocks(measureEl: HTMLElement, pageBudget: number): HTMLElement[][] {
-    const queue: HTMLElement[] = Array.from(measureEl.children).filter(
-      (node): node is HTMLElement => node.instanceOf(HTMLElement)
-    );
-
-    if (queue.length === 0) {
-      return [[]];
-    }
-
-    const pages: HTMLElement[][] = [];
-    let currentPage: HTMLElement[] = [];
-    let currentY = 0;
-    let prevMarginBottom = 0;
-
-    const flushPage = () => {
-      if (currentPage.length > 0) {
-        pages.push(currentPage);
-        currentPage = [];
-        currentY = 0;
-        prevMarginBottom = 0;
+  private createInlineEditorHost(state: LeafSpreadState): SpreadInlineEditorHost {
+    return {
+      app: this.plugin.app,
+      getFile: () => (state.leaf.view instanceof MarkdownView ? state.leaf.view.file : null),
+      getLastMarkdown: () => state.lastMarkdown,
+      getOverlayEl: () => state.overlayEl,
+      getRowsEl: () => state.rowsEl,
+      getActiveEditor: () => state.activeEditor,
+      setActiveEditor: (editor) => {
+        state.activeEditor = editor;
+      },
+      invalidateAndRerender: async (file) => {
+        state.lastLayoutKey = "";
+        await this.renderSpreadContent(state, file, false, true);
       }
     };
-
-    const appendToCurrentPage = (el: HTMLElement, height: number, marginTop: number, marginBottom: number) => {
-      if (currentPage.length === 0) {
-        currentY = height;
-      } else {
-        currentY += Math.max(prevMarginBottom, marginTop) + height;
-      }
-      prevMarginBottom = marginBottom;
-      currentPage.push(el);
-    };
-
-    let guard = 0;
-    const maxIterations = Math.max(2000, queue.length * 20);
-
-    while (queue.length > 0 && guard < maxIterations) {
-      guard++;
-      const el = queue.shift()!;
-      const box = this.measureBlock(el);
-
-      // Skip zero-height invisible elements (e.g., empty frontmatter wrappers)
-      if (box.height <= 0.5 && el.textContent?.trim() === "" && !el.querySelector("img, svg, canvas, hr, table, iframe")) {
-        continue;
-      }
-
-      const effectiveGap = currentPage.length === 0 ? 0 : Math.max(prevMarginBottom, box.marginTop);
-      const projectedY = currentY + effectiveGap + box.height;
-
-      // 1. Orphan heading protection: keep heading together with at least the start of the following block
-      if (this.isHeadingBlock(el) && queue.length > 0 && currentPage.length > 0) {
-        const nextBox = this.measureBlock(queue[0]);
-        const nextGap = Math.max(box.marginBottom, nextBox.marginTop);
-        const minFollowPeek = Math.min(nextBox.height, 96);
-        if (projectedY + nextGap + minFollowPeek > pageBudget) {
-          flushPage();
-          queue.unshift(el);
-          continue;
-        }
-      }
-
-      // 2. Fits cleanly on the current page
-      if (projectedY <= pageBudget) {
-        appendToCurrentPage(el, box.height, box.marginTop, box.marginBottom);
-        continue;
-      }
-
-      // 3. Long list (UL / OL): split gracefully at <li> boundaries
-      if (el.tagName === "UL" || el.tagName === "OL") {
-        const remainingBudget = pageBudget - currentY - effectiveGap;
-        const splitResult = this.trySplitList(el, remainingBudget, currentPage.length === 0);
-        if (splitResult) {
-          const headBox = this.measureBlock(splitResult.head);
-          appendToCurrentPage(splitResult.head, headBox.height, headBox.marginTop, headBox.marginBottom);
-          flushPage();
-          queue.unshift(splitResult.tail);
-          continue;
-        }
-      }
-
-      // 4. Tall table: keep small tables intact when near page bottom; split tall tables with repeated <thead>
-      const tableEl = this.extractWrappedTable(el);
-      if (tableEl) {
-        const fitsWholeOnFreshPage = box.height <= pageBudget;
-        const shouldPushWholeToNextPage =
-          fitsWholeOnFreshPage && currentPage.length > 0 && currentY >= pageBudget * 0.42;
-
-        if (!shouldPushWholeToNextPage) {
-          const remainingBudget = pageBudget - currentY - effectiveGap;
-          const splitResult = this.trySplitTable(el, tableEl, remainingBudget, currentPage.length === 0);
-          if (splitResult) {
-            const headBox = this.measureBlock(splitResult.head);
-            appendToCurrentPage(splitResult.head, headBox.height, headBox.marginTop, headBox.marginBottom);
-            flushPage();
-            queue.unshift(splitResult.tail);
-            continue;
-          }
-        }
-      }
-
-      // 5. Doesn't fit on non-empty page → move to a fresh page and re-evaluate
-      if (currentPage.length > 0) {
-        flushPage();
-        queue.unshift(el);
-        continue;
-      }
-
-      // 6. Single indivisible block taller than an entire page → place intact on this page (sheet expands cleanly)
-      appendToCurrentPage(el, box.height, box.marginTop, box.marginBottom);
-      flushPage();
-    }
-
-    flushPage();
-    return pages.length > 0 ? pages : [[]];
-  }
-
-  private trySplitList(
-    listEl: HTMLElement,
-    remainingBudget: number,
-    isEmptyPage: boolean
-  ): { head: HTMLElement; tail: HTMLElement } | null {
-    const items = Array.from(listEl.children).filter(
-      (child): child is HTMLLIElement => child.instanceOf(HTMLLIElement)
-    );
-    if (items.length < 2) return null;
-
-    const listRect = listEl.getBoundingClientRect();
-    let splitIdx = 0;
-
-    for (let i = 0; i < items.length; i++) {
-      const itemRect = items[i].getBoundingClientRect();
-      const bottomRel = itemRect.bottom - listRect.top;
-      if (bottomRel <= remainingBudget) {
-        splitIdx = i + 1;
-      } else {
-        break;
-      }
-    }
-
-    // Require at least 1 item on the current page (or force 1 item if page is empty to guarantee progress)
-    if (splitIdx === 0) {
-      if (!isEmptyPage) return null;
-      splitIdx = 1;
-    }
-    if (splitIdx >= items.length) return null;
-
-    const tailTag = listEl.tagName === "OL" ? "ol" : "ul";
-    const tail = createEl(tailTag, { cls: listEl.className });
-    if (listEl.tagName === "OL") {
-      const baseStart = parseInt(listEl.getAttribute("start") ?? "1", 10);
-      const safeStart = Number.isFinite(baseStart) ? baseStart : 1;
-      tail.setAttribute("start", String(safeStart + splitIdx));
-    }
-
-    const tailItems = items.slice(splitIdx);
-    for (const item of tailItems) {
-      tail.appendChild(item);
-    }
-
-    // Mount tail directly after listEl inside measureEl so its geometry is measurable on next iteration
-    listEl.parentNode?.insertBefore(tail, listEl.nextSibling);
-    return { head: listEl, tail };
-  }
-
-  private trySplitTable(
-    wrapperEl: HTMLElement,
-    tableEl: HTMLTableElement,
-    remainingBudget: number,
-    isEmptyPage: boolean
-  ): { head: HTMLElement; tail: HTMLElement } | null {
-    const tbody = tableEl.tBodies[0];
-    if (!tbody) return null;
-    const rows = Array.from(tbody.rows);
-    if (rows.length < 2) return null;
-
-    const wrapperRect = wrapperEl.getBoundingClientRect();
-    let splitIdx = 0;
-
-    for (let i = 0; i < rows.length; i++) {
-      const rowRect = rows[i].getBoundingClientRect();
-      const bottomRel = rowRect.bottom - wrapperRect.top;
-      if (bottomRel <= remainingBudget) {
-        splitIdx = i + 1;
-      } else {
-        break;
-      }
-    }
-
-    const minRowsOnPage = isEmptyPage ? 1 : Math.min(2, rows.length - 1);
-    if (splitIdx < minRowsOnPage) {
-      if (!isEmptyPage) return null;
-      splitIdx = 1;
-    }
-    if (splitIdx >= rows.length) return null;
-
-    const tailShell = createDiv({ cls: "spr-table-shell spr-spread-table-shell" });
-    const tailScroller = tailShell.createDiv({ cls: "spr-spread-table-wrap" });
-    const tailTable = tailScroller.createEl("table", { cls: tableEl.className });
-
-    const colgroup = tableEl.querySelector(":scope > colgroup");
-    if (colgroup) {
-      tailTable.appendChild(colgroup.cloneNode(true));
-    }
-
-    // Repeat <thead> on continued page for crisp book/PDF readability
-    if (tableEl.tHead) {
-      tailTable.appendChild(tableEl.tHead.cloneNode(true));
-    }
-
-    const tailTbody = tailTable.createEl("tbody");
-    const tailRows = rows.slice(splitIdx);
-    for (const row of tailRows) {
-      tailTbody.appendChild(row);
-    }
-
-    wrapperEl.parentNode?.insertBefore(tailShell, wrapperEl.nextSibling);
-    return { head: wrapperEl, tail: tailShell };
-  }
-
-  private extractWrappedTable(el: HTMLElement): HTMLTableElement | null {
-    if (el.tagName === "TABLE") return el as HTMLTableElement;
-    if (el.matches(".spr-spread-table-shell, .spr-table-shell")) {
-      return el.querySelector<HTMLTableElement>(":scope > .spr-spread-table-wrap > table, :scope > .table-wrapper > table, :scope > table");
-    }
-    if (el.matches(".spr-spread-table-wrap, .table-wrapper")) {
-      return el.querySelector<HTMLTableElement>(":scope > table");
-    }
-    return null;
-  }
-
-  private isHeadingBlock(el: HTMLElement): boolean {
-    return /^H[1-6]$/.test(el.tagName) || el.hasClass("inline-title");
-  }
-
-  private measureBlock(el: HTMLElement): { height: number; marginTop: number; marginBottom: number } {
-    const rect = el.getBoundingClientRect();
-    const cs = window.getComputedStyle(el);
-    const marginTop = parseFloat(cs.marginTop) || 0;
-    const marginBottom = parseFloat(cs.marginBottom) || 0;
-    return { height: rect.height, marginTop, marginBottom };
-  }
-
-  private buildRowsFragment(pages: HTMLElement[][], colsPerRow: number): DocumentFragment {
-    const fragment = createFragment();
-    const totalPages = pages.length;
-
-    for (let i = 0; i < totalPages; i += colsPerRow) {
-      const rowEl = createDiv({
-        cls: colsPerRow === 1 ? "spr-spread-row is-single" : "spr-spread-row"
-      });
-
-      for (let col = 0; col < colsPerRow; col++) {
-        const pageIdx = i + col;
-        if (pageIdx >= totalPages) break;
-
-        const sheetEl = rowEl.createEl("article", {
-          cls:
-            colsPerRow === 2
-              ? col === 0
-                ? "spr-spread-sheet is-left"
-                : "spr-spread-sheet is-right"
-              : "spr-spread-sheet is-single"
-        });
-
-        const bodyEl = sheetEl.createDiv({
-          cls: "spr-spread-sheet-body markdown-rendered"
-        });
-        for (const node of pages[pageIdx]) {
-          bodyEl.appendChild(node);
-        }
-
-        sheetEl.createDiv({
-          cls: "spr-spread-sheet-footer",
-          text: `${pageIdx + 1} / ${totalPages}`
-        });
-      }
-
-      fragment.appendChild(rowEl);
-    }
-
-    return fragment;
   }
 
   private handleKeydown(e: KeyboardEvent): void {
     if (e.key !== "Escape") return;
     const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view) return;
-    if (!this.spreads.has(view.leaf)) return;
+    if (!view || !this.spreads.has(view.leaf)) return;
 
     const target = e.target;
-    if (
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement ||
-      (target instanceof HTMLElement && target.isContentEditable)
-    ) {
-      return;
+    if (target && typeof (target as Node).instanceOf === "function") {
+      const node = target as Node;
+      if (
+        node.instanceOf(HTMLInputElement) ||
+        node.instanceOf(HTMLTextAreaElement) ||
+        (node.instanceOf(HTMLElement) && node.isContentEditable)
+      ) {
+        return;
+      }
     }
 
-    e.preventDefault();
-    this.closeSpread(view.leaf);
-    this.syncButtonState(view.leaf);
+    // Exit two-column spread on Escape
+    if (this.twoColLeaves.has(view.leaf)) {
+      e.preventDefault();
+      this.twoColLeaves.delete(view.leaf);
+      this.syncAllLeaves();
+    }
   }
 
   private handleContentClick(state: LeafSpreadState, e: MouseEvent): void {
     const target = e.target;
-    if (!(target instanceof HTMLElement)) return;
-    const linkEl = target.closest<HTMLAnchorElement>("a.internal-link");
-    if (!linkEl) return;
+    if (!target || typeof (target as Node).instanceOf !== "function" || !(target as Node).instanceOf(HTMLElement)) {
+      return;
+    }
+    const targetEl = target as HTMLElement;
 
-    e.preventDefault();
-    const href = linkEl.getAttribute("data-href") ?? linkEl.getAttribute("href");
-    if (!href) return;
-    void this.plugin.app.workspace.openLinkText(href, state.filePath, Keymap.isModEvent(e));
+    // 1. Ignore clicks inside an already-open inline editor
+    if (targetEl.closest(".spr-inline-editor-wrap")) return;
+
+    // 2. Internal wikilinks open normally
+    const linkEl = targetEl.closest<HTMLAnchorElement>("a.internal-link");
+    if (linkEl) {
+      e.preventDefault();
+      const href = linkEl.getAttribute("data-href") ?? linkEl.getAttribute("href");
+      if (!href) return;
+      void this.plugin.app.workspace.openLinkText(href, state.filePath, Keymap.isModEvent(e));
+      return;
+    }
+
+    // 3. External links or toolbar/copy buttons behave normally
+    if (targetEl.closest("a, button, .spr-tree-btn")) return;
+
+    // Only Two-Column Mode supports direct in-place block editing inside the overlay
+    // (Single-column editing runs natively inside CM6 via src/cmPaginator.ts)
+    if (state.mode !== "two-col") return;
+
+    const editorHost = this.createInlineEditorHost(state);
+
+    // 4. Interactive task checkbox toggle directly inside Two-Column Mode
+    if (targetEl.matches('input[type="checkbox"].task-list-item-checkbox')) {
+      const checkbox = targetEl as HTMLInputElement;
+      const blockEl = targetEl.closest<HTMLElement>("[data-spr-src-start][data-spr-src-end]");
+      if (blockEl) {
+        e.stopPropagation();
+        void toggleTaskCheckboxInBlock(editorHost, blockEl, checkbox);
+      }
+      return;
+    }
+
+    // 5. Do not interrupt user text selection for copying
+    const sel = window.getSelection();
+    if (sel && sel.toString().trim().length > 0) return;
+
+    // 6. Click on empty-note prompt -> append new block
+    const emptyPrompt = targetEl.closest<HTMLElement>('[data-spr-append="1"]');
+    if (emptyPrompt) {
+      e.preventDefault();
+      openInlineBlockEditor(editorHost, emptyPrompt, -1, -1, true);
+      return;
+    }
+
+    // 7. Click any cell inside a table -> cell-level in-place editing (keeps table rendered)
+    const cellEl = targetEl.closest<HTMLTableCellElement>("th, td");
+    if (cellEl) {
+      const tableBlock = cellEl.closest<HTMLElement>("[data-spr-src-start][data-spr-src-end]");
+      const rowEl = cellEl.closest<HTMLTableRowElement>("tr[data-spr-table-row]");
+      if (tableBlock && rowEl) {
+        const startLine = parseInt(tableBlock.getAttribute("data-spr-src-start") ?? "", 10);
+        const endLine = parseInt(tableBlock.getAttribute("data-spr-src-end") ?? "", 10);
+        const tableRowIdx = parseInt(rowEl.getAttribute("data-spr-table-row") ?? "", 10);
+        const colIdx = cellEl.cellIndex;
+        if (
+          Number.isFinite(startLine) &&
+          Number.isFinite(endLine) &&
+          Number.isFinite(tableRowIdx) &&
+          colIdx >= 0
+        ) {
+          e.preventDefault();
+          openInlineTableCellEditor(editorHost, cellEl, startLine, endLine, tableRowIdx, colIdx);
+          return;
+        }
+      }
+    }
+
+    // 8. Click any rendered Markdown block -> open seamless in-place editor
+    const editableBlock = targetEl.closest<HTMLElement>("[data-spr-src-start][data-spr-src-end]");
+    if (editableBlock) {
+      const startLine = parseInt(editableBlock.getAttribute("data-spr-src-start") ?? "", 10);
+      const endLine = parseInt(editableBlock.getAttribute("data-spr-src-end") ?? "", 10);
+      if (Number.isFinite(startLine) && Number.isFinite(endLine)) {
+        e.preventDefault();
+        openInlineBlockEditor(editorHost, editableBlock, startLine, endLine, false);
+        return;
+      }
+    }
+
+    // 9. Click empty white area on the last paper sheet -> append new paragraph
+    const sheetEl = targetEl.closest<HTMLElement>(".spr-spread-sheet");
+    const allSheets = Array.from(state.rowsEl.querySelectorAll<HTMLElement>(".spr-spread-sheet"));
+    if (sheetEl && allSheets.length > 0 && sheetEl === allSheets[allSheets.length - 1]) {
+      const bodyEl = sheetEl.querySelector<HTMLElement>(":scope > .spr-spread-sheet-body");
+      if (bodyEl) {
+        e.preventDefault();
+        openInlineBlockEditor(editorHost, bodyEl, -1, -1, true);
+      }
+    }
   }
 }

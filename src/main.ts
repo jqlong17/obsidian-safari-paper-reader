@@ -1,4 +1,5 @@
 import { MarkdownView, Plugin, TFile } from "obsidian";
+import { createCmPaginatorExtension, refreshAllCmPaginators } from "./cmPaginator";
 import { DualColumnSpreadManager } from "./dualColumnSpread";
 import { OutlinePopoverManager } from "./outlinePopover";
 import { PaperEdgeResizer } from "./paperResizer";
@@ -56,6 +57,14 @@ export default class SafariPaperReaderPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "toggle-single-column-paginated",
+      name: "Toggle single-column paginated view",
+      callback: () => {
+        this.spreadManager?.toggleActiveLeafSinglePagination();
+      }
+    });
+
+    this.addCommand({
       id: "toggle-dual-column-spread",
       name: "Toggle two-page continuous view",
       callback: () => {
@@ -67,7 +76,7 @@ export default class SafariPaperReaderPlugin extends Plugin {
       id: "reset-paper-width",
       name: "Reset paper width",
       callback: async () => {
-        if (this.spreadManager?.isActiveLeafInSpread()) {
+        if (this.spreadManager?.isActiveLeafInTwoCol()) {
           this.settings.spreadMaxWidth = DEFAULT_SETTINGS.spreadMaxWidth;
         } else {
           this.settings.paperWidth = DEFAULT_SETTINGS.paperWidth;
@@ -133,9 +142,10 @@ export default class SafariPaperReaderPlugin extends Plugin {
       enhanceTablesInContainer(el);
     });
 
-    // Enhance ASCII/Unicode tree code blocks and wide table scroll states in Live Preview (CodeMirror 6)
+    // Enhance ASCII/Unicode tree code blocks, wide table scroll states, and native live-editable pagination in CM6
     this.registerEditorExtension(createTreeLivePreviewExtension(this));
     this.registerEditorExtension(createTableLivePreviewSyncExtension(this));
+    this.registerEditorExtension(createCmPaginatorExtension(this));
 
     this.applyAll();
     this.app.workspace.onLayoutReady(() => {
@@ -158,6 +168,7 @@ export default class SafariPaperReaderPlugin extends Plugin {
 
     document.body.removeClass(
       "spr-enabled",
+      "spr-cm-paginated",
       "spr-tone-warm",
       "spr-smart-inline-title",
       "spr-hide-properties",
@@ -204,6 +215,7 @@ export default class SafariPaperReaderPlugin extends Plugin {
   private applyAll(): void {
     const s = this.settings;
     document.body.toggleClass("spr-enabled", s.enabled);
+    document.body.toggleClass("spr-cm-paginated", s.enabled && s.singleColumnPaginated);
     document.body.toggleClass("spr-tone-warm", s.enabled && s.paperTone === "warm");
     document.body.toggleClass("spr-smart-inline-title", s.enabled && s.smartHideInlineTitle);
     document.body.toggleClass("spr-hide-properties", s.enabled && s.hidePropertiesInDocument);
@@ -213,6 +225,7 @@ export default class SafariPaperReaderPlugin extends Plugin {
     this.applyCssVariables();
     this.refreshLeafStates();
     refreshAllLivePreviewTreeWidgets(this.app);
+    refreshAllCmPaginators(this.app);
   }
 
   private refreshLeafStates(): void {

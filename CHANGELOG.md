@@ -2,6 +2,41 @@
 
 All notable changes to **Safari Paper Reader** are documented in this file.
 
+## [1.2.0] - 2026-12-14
+
+### Added
+- **Default single-column paginated mode with 100% native live editing (CodeMirror 6)**:
+  - Notes now open by default as discrete, resolution-adaptive floating paper sheets (`1 / N`, `2 / N`, ...) with full-bleed matte desk page breaks while keeping Obsidian's native Live Preview / Source Mode cursor, IME composition, selection, undo/redo, and clipboard completely untouched.
+  - Added a dedicated header toggle button (`files` / `scroll-text`) immediately to the left of the two-page icon (plus Command Palette action `Toggle single-column paginated / infinite view` and Settings toggle) to switch cleanly between **Paginated pages** and **Infinite height** across both Editing View and Reading View.
+- **Direct in-place editing & cell-level table editing in Two-Column Mode**:
+  - Click any paragraph, heading, list, quote, or code block in two-page mode to edit seamlessly in place with a quiet left hairline (auto-saves on blur or `Cmd/Ctrl+Enter`, `Esc` cancels) — no modal boxes or clunky toolbars.
+  - Click any `th`/`td` cell inside a rendered table to edit that cell directly without exploding the whole table into raw Markdown pipes; supports `Tab` / `Shift+Tab` cell navigation (even across split pages), `Enter` to save, `Shift+Enter` for `<br>` line breaks, and `Esc` to cancel.
+  - Interactive GFM task checkboxes toggle directly in place; clicking empty space at the bottom of the last page appends a new block.
+- **Zero-dependency automated unit test suite & CI gate**:
+  - Added `npm test` (`scripts/run-tests.mjs` + Node 22 native `node --test`) covering `markdownBlocks`, `treeParser`, and `sheetMetrics` (18 unit tests) and wired it as a mandatory gate inside `.github/workflows/release.yml` before every release build.
+
+### Changed
+- **Clean modular architecture**:
+  - Extracted shared resolution-adaptive geometry (`src/sheetMetrics.ts`), pure DOM pagination pipeline (`src/domPaginator.ts`), and two-column inline editor controller (`src/spreadInlineEditor.ts`) out of `src/dualColumnSpread.ts`, removing dead state and unifying pagination metrics across CM6, Reading View, Two-Column View, and live edge-drag resizing.
+  - Modularized `styles.css` into 7 focused source files under `src/styles/*.css` automatically concatenated by `esbuild.config.mjs` during both `npm run build` and `npm run dev`.
+  - Replaced all remaining raw `instanceof HTML*Element` checks with cross-window safe `.instanceOf(...)` checks for 100% Obsidian automated review compliance.
+
+## [1.1.3] - 2026-12-14
+
+### Fixed
+- **Fixed body editing in newly created / blank notes & native Reading/Edit toggle**:
+  - Prevented empty notes from being blocked by the spread overlay and ensured clicking Obsidian's native Reading/Edit button while already in Editing Mode exits straight into the focused editor instead of flipping into Reading View.
+  - Preserved CodeMirror 6's native horizontal `.cm-contentContainer` flex layout so newly typed text never wraps into a single-character vertical column.
+- **Automated GitHub Actions release with SLSA build provenance attestations**: Added `.github/workflows/release.yml` using `actions/attest-build-provenance@v2` for cryptographically verifiable `main.js`, `manifest.json`, and `styles.css` release assets.
+
+## [1.1.2] - 2026-12-14
+
+### Fixed
+- **Obsidian Community Plugin automated review compliance**:
+  - Replaced static `.style` assignments with CSS classes (`.spr-col-nowrap`) and `setCssProps`.
+  - Migrated all `document.createElement` calls to Obsidian's `createEl` / `createDiv` / `createSpan` / `createFragment` helpers.
+  - Replaced `fetch` with Obsidian's `requestUrl`, removed deprecated `.setDynamicTooltip()`, used cross-window safe `.instanceOf(...)` checks, and declared `@codemirror/state` & `@codemirror/view` explicitly in `package.json`.
+
 ## [1.1.1] - 2026-12-13
 
 ### Fixed

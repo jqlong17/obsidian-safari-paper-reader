@@ -1,0 +1,351 @@
+/* ========== 9. Structured Tree Code Blocks ========== */
+
+.spr-tree-card,
+.spr-tree-back-btn {
+  display: none;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-host {
+  position: relative;
+  margin: 18px 0;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-host.spr-tree-cm-widget {
+  margin: 14px 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-host:not(.is-raw) > .spr-tree-card {
+  display: block;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-host:not(.is-raw) > .spr-tree-raw {
+  display: none;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-host.is-raw > .spr-tree-raw {
+  position: relative;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-host.is-raw .spr-tree-back-btn {
+  display: inline-flex;
+  position: absolute;
+  top: 8px;
+  right: 46px;
+  z-index: 3;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-card {
+  position: relative;
+  container-type: inline-size;
+  background-color: var(--spr-code-bg);
+  border: 0.5px solid var(--spr-code-border);
+  border-radius: var(--spr-radius-card);
+  color: var(--spr-text);
+  overflow: hidden;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-toolbar {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-card:hover .spr-tree-toolbar,
+body.spr-enabled.spr-tree-cards .spr-tree-card:focus-within .spr-tree-toolbar {
+  opacity: 1;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--spr-radius-control);
+  border: 0.5px solid var(--spr-code-border);
+  background-color: var(--spr-paper-bg);
+  color: var(--text-muted);
+  font-family: var(--font-interface-theme);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-btn:hover {
+  color: var(--spr-text);
+  border-color: var(--spr-quote-border);
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-copy-btn {
+  width: 24px;
+  padding: 0;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-copy-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-copy-btn.is-copied {
+  color: var(--spr-accent);
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-section.has-top-divider {
+  border-top: 0.5px solid var(--spr-code-border);
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 11px 76px 10px 16px;
+  background-color: var(--spr-tree-header-bg);
+  border-bottom: 0.5px solid var(--spr-code-border);
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-root-title {
+  font-family: var(--font-text-theme);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--spr-text);
+  letter-spacing: -0.01em;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-root-title.is-code {
+  font-family: var(--font-monospace-theme);
+  font-size: 13px;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-root-meta {
+  font-family: var(--font-text-theme);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 22px;
+  position: relative;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-list.is-root {
+  padding: 10px 16px 12px 34px;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-list.is-root.has-header {
+  padding-top: 8px;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-item {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-item::marker {
+  content: none;
+}
+
+/* Continuous 1px vertical trunk line */
+body.spr-enabled.spr-tree-cards .spr-tree-item::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: var(--spr-tree-line);
+  pointer-events: none;
+}
+
+/* Last sibling relies solely on ::after for a crisp single-pixel elbow */
+body.spr-enabled.spr-tree-cards .spr-tree-item:last-child::before {
+  display: none;
+}
+
+/* Soft rounded 1px elbow connecting trunk to node */
+body.spr-enabled.spr-tree-cards .spr-tree-item::after {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 0;
+  width: 10px;
+  height: 14px;
+  border-left: 1px solid var(--spr-tree-line);
+  border-bottom: 1px solid var(--spr-tree-line);
+  border-bottom-left-radius: 5px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* Connect the top of the root trunk directly to the root header border */
+body.spr-enabled.spr-tree-cards .spr-tree-list.is-root.has-header > .spr-tree-item:first-child::before {
+  top: -8px;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-list.is-root.has-header > .spr-tree-item:first-child::after {
+  top: -8px;
+  height: 22px;
+}
+
+/* When a tree has no root header, start the top-left corner cleanly at the first node */
+body.spr-enabled.spr-tree-cards .spr-tree-list.is-root:not(.has-header) > .spr-tree-item:first-child::before {
+  top: 14px;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-list.is-root:not(.has-header) > .spr-tree-item:first-child::after {
+  top: 14px;
+  height: 1px;
+  border-left: none;
+  border-bottom-left-radius: 0;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 3.5px 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-row.has-comment {
+  display: grid;
+  grid-template-columns: minmax(var(--spr-tree-label-ch, 14ch), max-content) minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 2px;
+  align-items: baseline;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 7px;
+  row-gap: 1px;
+  min-width: 0;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-label {
+  font-family: var(--font-text-theme);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--spr-text);
+  overflow-wrap: anywhere;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-label.is-branch {
+  font-weight: 620;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-label.is-code {
+  font-family: var(--font-monospace-theme);
+  font-size: 12.75px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-sublabel {
+  font-family: var(--font-text-theme);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-sep {
+  color: var(--text-faint);
+  font-size: 12px;
+  user-select: none;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-detail {
+  font-family: var(--font-text-theme);
+  font-size: 12.75px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-detail.is-code {
+  font-family: var(--font-monospace-theme);
+  font-size: 12.25px;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-comment {
+  font-family: var(--font-text-theme);
+  font-size: 12.75px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* Narrow containers (e.g., compact two-page sheets): stack comment cleanly below label instead of horizontal scrolling */
+@container (max-width: 480px) {
+  body.spr-enabled.spr-tree-cards .spr-tree-row.has-comment {
+    display: flex;
+    flex-direction: column;
+    row-gap: 1px;
+  }
+
+  body.spr-enabled.spr-tree-cards .spr-tree-comment {
+    font-size: 12.25px;
+  }
+}
+
+/* Fallback semantic highlighting for irregular/partial tree blocks */
+body.spr-enabled.spr-tree-cards .spr-tree-card.is-fallback-card {
+  padding: 0;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-fallback-pre {
+  margin: 0;
+  padding: 13px 16px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-monospace-theme);
+  font-size: 12.5px;
+  line-height: 1.48;
+  overflow-x: auto;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-fb-guide {
+  color: var(--text-faint);
+  opacity: 0.72;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-fb-root {
+  color: var(--spr-text);
+  font-weight: 650;
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-fb-label {
+  color: var(--spr-text);
+}
+
+body.spr-enabled.spr-tree-cards .spr-tree-fb-comment {
+  color: var(--text-muted);
+}
+
+/* Content-aware narrow/short table cells kept single-line without inline style assignment */
+body.spr-enabled .spr-col-nowrap {
+  white-space: nowrap;
+}

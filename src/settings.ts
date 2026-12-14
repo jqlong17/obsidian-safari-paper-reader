@@ -15,6 +15,7 @@ export interface SafariPaperReaderSettings {
   hideStatusBar: boolean;
   beautifyTreeBlocks: boolean;
   enableEdgeResize: boolean;
+  singleColumnPaginated: boolean;
   showSpreadButton: boolean;
   spreadMaxWidth: number;
   showOutlineButton: boolean;
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS: SafariPaperReaderSettings = {
   hideStatusBar: true,
   beautifyTreeBlocks: true,
   enableEdgeResize: true,
+  singleColumnPaginated: true,
   showSpreadButton: true,
   spreadMaxWidth: 1480,
   showOutlineButton: false,
@@ -117,6 +119,18 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.enableEdgeResize)
           .onChange(async (value) => {
             this.plugin.settings.enableEdgeResize = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Single-column paginated reading")
+      .setDesc("Split single-column reading view into discrete stacked paper pages instead of one infinite sheet. You can also switch between paginated and infinite height from the note header bar.")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.singleColumnPaginated)
+          .onChange(async (value) => {
+            this.plugin.settings.singleColumnPaginated = value;
             await this.plugin.saveSettings();
           })
       );

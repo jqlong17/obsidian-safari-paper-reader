@@ -55,6 +55,9 @@ jobs:
             exit 1
           fi
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Typecheck and production build
         run: npm run build
 

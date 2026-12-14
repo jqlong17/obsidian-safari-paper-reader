@@ -1,0 +1,196 @@
+/*
+ * Safari Paper Reader — Obsidian Community Plugin Stylesheet
+ * Strictly scoped under body.spr-enabled so disabling paper mode restores Obsidian cleanly.
+ */
+
+/* ========== 1. Design Tokens ========== */
+
+body.spr-enabled {
+  --spr-paper-width: 1040px;
+  --spr-paper-pad-x: 52px;
+  /* Crisp 4px radius for inner cards/tables; sharp 0px corners for the physical Safari paper sheet */
+  --spr-radius: 4px;
+  --spr-radius-surface: 0px;
+  --spr-radius-card: var(--spr-radius);
+  --spr-radius-control: var(--spr-radius);
+  --spr-radius-inline: var(--spr-radius);
+  --spr-paper-radius: 0px;
+  --spr-font-size: 15.5px;
+  --spr-line-height: 1.85;
+
+  --font-text-theme: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-interface-theme: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-monospace-theme: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+
+  --font-text-size: var(--spr-font-size);
+  --line-height-normal: var(--spr-line-height);
+  --line-height-tight: 1.4;
+
+  --h1-size: 28px;
+  --h1-weight: 700;
+  --h1-line-height: 1.28;
+  --h2-size: 20px;
+  --h2-weight: 700;
+  --h2-line-height: 1.35;
+  --h3-size: 17px;
+  --h3-weight: 650;
+  --h3-line-height: 1.4;
+  --h4-size: 15.5px;
+  --h4-weight: 600;
+  --h4-line-height: 1.45;
+  --h5-size: 14.5px;
+  --h5-weight: 600;
+  --h6-size: 13.5px;
+  --h6-weight: 600;
+
+  --inline-title-size: 28px;
+  --inline-title-weight: 700;
+  --inline-title-line-height: 1.28;
+  --inline-title-margin-bottom: 18px;
+
+  --p-spacing: 18px;
+  --heading-spacing: 34px;
+  --list-spacing: 6px;
+}
+
+body.spr-enabled.theme-light {
+  --spr-desk-bg: #E6E6E6;
+  --spr-chrome-bg: #DFDFDF;
+  --spr-paper-bg: #FFFFFF;
+  --spr-paper-shadow: 0 2px 14px rgba(0, 0, 0, 0.16), 0 0 4px rgba(0, 0, 0, 0.08);
+  --spr-accent: #0066CC;
+  --spr-text: #1D1D1F;
+  --spr-quote-bg: #F5F5F7;
+  --spr-quote-border: #D1D1D6;
+  --spr-quote-text: #48484A;
+  --spr-code-bg: #F5F5F7;
+  --spr-code-border: rgba(0, 0, 0, 0.08);
+  --spr-tree-line: #D4D4D8;
+  --spr-tree-header-bg: rgba(0, 0, 0, 0.024);
+  --spr-hr: #E5E5EA;
+  --spr-table-bg: #FFFFFF;
+  --spr-table-th-bg: #F7F7F9;
+  --spr-table-first-col-bg: #FAFAFC;
+  --spr-table-row-hover: #F6F6F9;
+  --spr-table-border: #DCDCE0;
+  --spr-table-row-border: #E5E5EA;
+  --spr-table-col-border: rgba(0, 0, 0, 0.09);
+  --spr-table-fade-shadow: rgba(0, 0, 0, 0.09);
+  --spr-table-sticky-shadow: rgba(0, 0, 0, 0.13);
+  --spr-marker: #A1A1A6;
+  --spr-scrollbar: rgba(0, 0, 0, 0.14);
+  --spr-scrollbar-hover: rgba(0, 0, 0, 0.34);
+  --spr-popover-bg: rgba(255, 255, 255, 0.86);
+  --spr-popover-border: rgba(0, 0, 0, 0.09);
+  --spr-popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.07);
+  --spr-trigger-bg: rgba(255, 255, 255, 0.72);
+  --spr-trigger-hover-bg: rgba(255, 255, 255, 0.96);
+
+  --background-primary: #FFFFFF;
+  --background-primary-alt: #F5F5F7;
+  --background-secondary: #F2F2F4;
+  --background-secondary-alt: #E5E5E7;
+  --tab-container-background: var(--spr-chrome-bg);
+  --tab-background-active: var(--spr-desk-bg);
+  --text-normal: #1D1D1F;
+  --text-muted: #6E6E73;
+  --text-faint: #8E8E93;
+  --h1-color: #111111;
+  --h2-color: #1D1D1F;
+  --h3-color: #1D1D1F;
+  --h4-color: #1D1D1F;
+  --inline-title-color: #111111;
+  --link-color: var(--spr-accent);
+  --link-color-hover: var(--spr-accent);
+  --link-external-color: var(--spr-accent);
+  --link-external-color-hover: var(--spr-accent);
+  --link-decoration: none;
+  --link-decoration-hover: underline;
+  --link-external-decoration: none;
+  --link-external-decoration-hover: underline;
+  --list-marker-color: var(--spr-marker);
+  --table-header-color: #1D1D1F;
+}
+
+body.spr-enabled.theme-light.spr-tone-warm {
+  --spr-desk-bg: #EAE4D8;
+  --spr-chrome-bg: #E2DBD0;
+  --spr-paper-bg: #FBF8F1;
+  --spr-text: #26231F;
+  --spr-quote-bg: #F3EDE2;
+  --spr-quote-border: #D4C8B4;
+  --spr-code-bg: #F3EDE2;
+  --spr-tree-line: #D7CEBD;
+  --spr-tree-header-bg: rgba(58, 44, 24, 0.032);
+  --spr-table-bg: #FBF8F1;
+  --spr-table-th-bg: #F3EDE2;
+  --spr-table-first-col-bg: #F7F2E8;
+  --spr-table-row-hover: #F4EDE0;
+  --spr-table-border: #DFD6C7;
+  --spr-table-row-border: #E8E0D2;
+  --spr-table-col-border: rgba(58, 44, 24, 0.11);
+  --spr-table-fade-shadow: rgba(58, 44, 24, 0.10);
+  --spr-table-sticky-shadow: rgba(58, 44, 24, 0.14);
+  --text-normal: #26231F;
+  --h1-color: #1C1915;
+  --h2-color: #26231F;
+}
+
+body.spr-enabled.theme-dark {
+  --spr-desk-bg: #141414;
+  --spr-chrome-bg: #1A1A1C;
+  --spr-paper-bg: #202022;
+  --spr-paper-shadow: 0 4px 24px rgba(0, 0, 0, 0.52), 0 0 6px rgba(0, 0, 0, 0.28);
+  --spr-accent: #4DA3FF;
+  --spr-text: #E5E5EA;
+  --spr-quote-bg: #2C2C2E;
+  --spr-quote-border: #48484A;
+  --spr-quote-text: #AEAEB2;
+  --spr-code-bg: #262628;
+  --spr-code-border: rgba(255, 255, 255, 0.10);
+  --spr-tree-line: #3F3F44;
+  --spr-tree-header-bg: rgba(255, 255, 255, 0.03);
+  --spr-hr: #38383A;
+  --spr-table-bg: #262628;
+  --spr-table-th-bg: #2F2F32;
+  --spr-table-first-col-bg: #232326;
+  --spr-table-row-hover: #2C2C30;
+  --spr-table-border: #3A3A3C;
+  --spr-table-row-border: #333336;
+  --spr-table-col-border: rgba(255, 255, 255, 0.09);
+  --spr-table-fade-shadow: rgba(0, 0, 0, 0.44);
+  --spr-table-sticky-shadow: rgba(0, 0, 0, 0.50);
+  --spr-marker: #6E6E73;
+  --spr-scrollbar: rgba(255, 255, 255, 0.16);
+  --spr-scrollbar-hover: rgba(255, 255, 255, 0.36);
+  --spr-popover-bg: rgba(34, 34, 36, 0.88);
+  --spr-popover-border: rgba(255, 255, 255, 0.11);
+  --spr-popover-shadow: 0 14px 36px rgba(0, 0, 0, 0.50), 0 0 0 0.5px rgba(255, 255, 255, 0.10);
+  --spr-trigger-bg: rgba(44, 44, 46, 0.72);
+  --spr-trigger-hover-bg: rgba(58, 58, 60, 0.94);
+
+  --background-primary: #202022;
+  --background-primary-alt: #2C2C2E;
+  --background-secondary: #1A1A1C;
+  --background-secondary-alt: #141414;
+  --tab-container-background: var(--spr-chrome-bg);
+  --tab-background-active: var(--spr-desk-bg);
+  --text-normal: #E5E5EA;
+  --text-muted: #98989D;
+  --text-faint: #636366;
+  --h1-color: #F5F5F7;
+  --h2-color: #F2F2F7;
+  --h3-color: #E5E5EA;
+  --h4-color: #E5E5EA;
+  --inline-title-color: #F5F5F7;
+  --link-color: var(--spr-accent);
+  --link-color-hover: var(--spr-accent);
+  --link-external-color: var(--spr-accent);
+  --link-external-color-hover: var(--spr-accent);
+  --link-decoration: none;
+  --link-decoration-hover: underline;
+  --link-external-decoration: none;
+  --link-external-decoration-hover: underline;
+  --list-marker-color: var(--spr-marker);
+  --table-header-color: #F2F2F7;
+}
