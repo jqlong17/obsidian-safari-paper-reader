@@ -293,13 +293,13 @@ body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content >
   box-shadow: var(--spr-paper-shadow);
 }
 
-/* Fill paper sheet inner width cleanly without double-narrowing */
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .markdown-preview-sizer > div,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .inline-title,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .metadata-container,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .embedded-backlinks {
+/* Fill root note paper sheet inner width cleanly without leaking into nested table-cell CM6 editors */
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer > div,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .inline-title,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .metadata-container,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .embedded-backlinks {
   --file-line-width: 100%;
   max-width: 100%;
   margin-left: 0;
@@ -307,11 +307,11 @@ body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .embe
 }
 
 /* Ensure clicking on blank paper body below inline-title focuses CM6 without altering CM6's horizontal flex layout */
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer {
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer {
   width: 100%;
 }
 
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content {
   width: 100%;
   min-height: 280px;
 }
@@ -447,10 +447,17 @@ body.spr-enabled .markdown-source-view.mod-cm6 img {
 /* Sharp 0px Safari-style tables: container-adaptive density, vertical dividers, lightweight code, overflow affordances */
 body.spr-enabled .spr-table-shell,
 body.spr-enabled .markdown-rendered .el-table,
-body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget,
 body.spr-enabled .spr-spread-table-shell {
   position: relative;
   container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Keep .cm-table-widget free of container-type containment so Table Column Resizer's fixed drag guide & handles are never clipped */
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
@@ -470,7 +477,7 @@ body.spr-enabled .spr-spread-table-wrap {
   max-width: 100%;
   margin: 0;
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: visible;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
@@ -485,17 +492,17 @@ body.spr-enabled .spr-spread-table-wrap::-webkit-scrollbar {
   background-color: transparent;
 }
 
-/* Visible slim macOS scrollbar only when a table genuinely overflows horizontally */
-body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap) {
+/* Visible slim macOS scrollbar only when a table genuinely overflows horizontally (supports wrapper anchors from Table Column Resizer) */
+body.spr-enabled .spr-table-shell.is-overflowing :is(.table-wrapper, .spr-spread-table-wrap) {
   padding-bottom: 4px;
   scrollbar-width: thin;
 }
 
-body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
+body.spr-enabled .spr-table-shell.is-overflowing :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
   height: 7px;
 }
 
-body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
+body.spr-enabled .spr-table-shell.is-overflowing :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
   background-color: var(--spr-scrollbar);
   border-radius: 99px;
   border: 1.5px solid transparent;
@@ -503,11 +510,11 @@ body.spr-enabled .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spre
   transition: background-color 0.16s ease;
 }
 
-body.spr-enabled .spr-table-shell.is-overflowing:hover > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
+body.spr-enabled .spr-table-shell.is-overflowing:hover :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar-thumb {
   background-color: var(--spr-scrollbar-hover);
 }
 
-body.spr-enabled .spr-export-paper .spr-table-shell.is-overflowing > :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
+body.spr-enabled .spr-export-paper .spr-table-shell.is-overflowing :is(.table-wrapper, .spr-spread-table-wrap)::-webkit-scrollbar {
   display: none;
   height: 0;
 }
@@ -527,6 +534,9 @@ body.spr-enabled .spr-spread-sheet-body table {
   --spr-tbl-py: 9px;
   --spr-tbl-px: 12px;
   --spr-tbl-col1-min: 84px;
+  --font-text-size: var(--spr-tbl-fs);
+  --editor-font-size: var(--spr-tbl-fs);
+  --line-height-normal: var(--spr-tbl-lh);
   box-sizing: border-box;
   margin: 0;
   border-collapse: separate;
@@ -551,9 +561,9 @@ body.spr-enabled .spr-spread-sheet-body table {
     --spr-tbl-col1-min: 72px;
   }
 
-  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-export-paper table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child {
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-export-paper table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(4)) > :first-child {
     max-width: 124px;
   }
 }
@@ -570,21 +580,79 @@ body.spr-enabled .spr-spread-sheet-body table {
     --spr-tbl-col1-min: 64px;
   }
 
-  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-export-paper table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child,
-  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) tr:has(> :nth-child(4)) > :first-child {
+  body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-export-paper table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(4)) > :first-child,
+  body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(4)) > :first-child {
     max-width: 108px;
   }
 }
 
 /* Auto-sized tables fill 100% when narrow, yet expand naturally for smooth horizontal scroll on wide 5+ col tables.
-   Yields 100% to Table Column Resizer when [data-column-widths] is present. */
-body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]),
-body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper > table:not([data-column-widths]),
-body.spr-enabled .spr-export-paper table:not([data-column-widths]),
-body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]) {
+   Yields 100% when native Safari Paper Reader widths ([data-spr-col-widths="1"]) or third-party [data-column-widths] are active. */
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]):not([data-spr-col-widths="1"]),
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper > table:not([data-column-widths]):not([data-spr-col-widths="1"]),
+body.spr-enabled .spr-export-paper table:not([data-column-widths]):not([data-spr-col-widths="1"]),
+body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]):not([data-spr-col-widths="1"]) {
   width: auto;
   min-width: 100%;
+}
+
+/* Native drag-resized table column widths (zero Markdown pollution, unified across Live Preview, Reading, Two-Page & PNG Export) */
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table[data-spr-col-widths="1"],
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget .table-wrapper > table[data-spr-col-widths="1"],
+body.spr-enabled .spr-export-paper table[data-spr-col-widths="1"],
+body.spr-enabled .spr-spread-sheet-body table[data-spr-col-widths="1"] {
+  table-layout: fixed;
+  width: var(--spr-table-w, max-content);
+  min-width: 0;
+  max-width: none;
+}
+
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table[data-spr-col-widths="1"] :is(th, td)[data-spr-col-w="1"],
+body.spr-enabled .spr-export-paper table[data-spr-col-widths="1"] :is(th, td)[data-spr-col-w="1"],
+body.spr-enabled .spr-spread-sheet-body table[data-spr-col-widths="1"] :is(th, td)[data-spr-col-w="1"] {
+  box-sizing: border-box;
+  width: var(--spr-col-w);
+  min-width: var(--spr-col-w);
+  max-width: var(--spr-col-w);
+}
+
+/* Native column-divider hover & drag visual feedback */
+body.spr-col-resize-hover,
+body.spr-col-resize-hover *,
+body.spr-table-col-resizing,
+body.spr-table-col-resizing * {
+  cursor: col-resize !important;
+}
+
+body.spr-table-col-resizing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.spr-col-resize-guide {
+  position: fixed;
+  width: 2px;
+  border-radius: 99px;
+  pointer-events: none;
+  z-index: 9998;
+  opacity: 0;
+  background-color: rgba(0, 102, 204, 0.50);
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.theme-dark .spr-col-resize-guide {
+  background-color: rgba(77, 163, 255, 0.56);
+}
+
+.spr-col-resize-guide.is-visible {
+  opacity: 1;
+}
+
+.spr-col-resize-guide.is-dragging {
+  opacity: 1;
+  width: 2.5px;
+  background-color: var(--spr-accent);
 }
 
 body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody,
@@ -602,9 +670,30 @@ body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table :is(th, 
   background-color: transparent;
 }
 
+/* Keep nested CM6 cell editors (including their .cm-s-obsidian wrapper) matched 1:1 to rendered cell typography (zero click jump) */
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget :is(th, td) .cm-s-obsidian,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget :is(th, td) .cm-editor,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget :is(th, td) .cm-scroller,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget :is(th, td) .cm-sizer,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget :is(th, td) .cm-contentContainer,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget :is(th, td) .cm-content,
+body.spr-enabled .markdown-source-view.mod-cm6 .cm-table-widget :is(th, td) .cm-line {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > thead > tr > th,
 body.spr-enabled .spr-export-paper table > thead > tr > th,
 body.spr-enabled .spr-spread-sheet-body table > thead > tr > th {
+  --font-text-size: var(--spr-tbl-th-fs);
+  --editor-font-size: var(--spr-tbl-th-fs);
+  --line-height-normal: 1.4;
   background-color: var(--spr-table-th-bg);
   color: var(--table-header-color);
   font-size: var(--spr-tbl-th-fs);
@@ -646,9 +735,9 @@ body.spr-enabled .spr-spread-sheet-body table > tbody > tr > td {
 }
 
 /* Subtle first-column visual anchor on 3+ column comparison tables */
-body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table tr:has(> :nth-child(3)) > :first-child,
-body.spr-enabled .spr-export-paper table tr:has(> :nth-child(3)) > :first-child,
-body.spr-enabled .spr-spread-sheet-body table tr:has(> :nth-child(3)) > :first-child {
+body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(3)) > :first-child,
+body.spr-enabled .spr-export-paper table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(3)) > :first-child,
+body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(3)) > :first-child {
   min-width: var(--spr-tbl-col1-min);
 }
 
@@ -1658,15 +1747,15 @@ body.spr-enabled.theme-dark.spr-cm-paginated .workspace-leaf-content[data-type="
     calc(100% - var(--spr-cm-shadow-gutter, 24px) * 2) 9px;
 }
 
-/* Allow full-width break/footer widgets to reach .cm-sizer edges cleanly */
-body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer,
-body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+/* Allow full-width break/footer widgets to reach root .cm-sizer edges cleanly (never leak into nested table-cell editors) */
+body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer,
+body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content {
   overflow: visible !important;
   contain: none !important;
   clip-path: none !important;
 }
 
-body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content {
   min-height: 0;
   padding-bottom: 0 !important;
 }

@@ -1,9 +1,13 @@
 import { applySmartTableSizingInContainer } from "./tableEnhancer";
+import { applySavedTableWidthsInContainer } from "./tableColumnResizer";
+import type { TableColumnWidthsMap } from "./tableWidthStore";
 import { enhanceTreeBlocksInContainer } from "./treeBlockRenderer";
 
 export interface PrepareBlocksOptions {
   beautifyTreeBlocks: boolean;
   hidePropertiesInDocument: boolean;
+  filePath?: string | null;
+  tableColumnWidths?: TableColumnWidthsMap;
 }
 
 export function copySourceAttrs(from: HTMLElement, to: HTMLElement): void {
@@ -77,6 +81,9 @@ export function prepareBlocksForPagination(
     }
   }
 
+  if (options.tableColumnWidths) {
+    applySavedTableWidthsInContainer(container, options.filePath ?? null, options.tableColumnWidths);
+  }
   applySmartTableSizingInContainer(container);
 }
 
@@ -327,6 +334,17 @@ function trySplitTable(
   copySourceAttrs(wrapperEl, tailShell);
   const tailScroller = tailShell.createDiv({ cls: "spr-spread-table-wrap" });
   const tailTable = tailScroller.createEl("table", { cls: tableEl.className });
+
+  for (const attr of ["data-spr-col-widths", "data-spr-table-key", "data-spr-table-path"]) {
+    const val = tableEl.getAttribute(attr);
+    if (val !== null) {
+      tailTable.setAttribute(attr, val);
+    }
+  }
+  const tableW = tableEl.style.getPropertyValue("--spr-table-w");
+  if (tableW) {
+    tailTable.setCssProps({ "--spr-table-w": tableW });
+  }
 
   const colgroup = tableEl.querySelector(":scope > colgroup");
   if (colgroup) {

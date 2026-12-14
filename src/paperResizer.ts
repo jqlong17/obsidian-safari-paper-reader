@@ -92,9 +92,16 @@ export class PaperEdgeResizer {
   }
 
   private findEdgeHit(clientX: number, clientY: number): PaperEdgeHit | null {
+    if (
+      document.body.hasClass("table-resizing") ||
+      document.body.hasClass("spr-table-col-resizing") ||
+      document.body.hasClass("spr-col-resize-hover")
+    ) {
+      return null;
+    }
     const el = document.elementFromPoint(clientX, clientY);
     if (!el || typeof el.instanceOf !== "function" || !el.instanceOf(HTMLElement)) return null;
-    if (el.closest(".spr-toc-host, .modal-container, .menu")) return null;
+    if (el.closest(".spr-toc-host, .modal-container, .menu, .table-column-resizer")) return null;
 
     const leafContent = el.closest<HTMLElement>('.workspace-leaf-content[data-type="markdown"]');
     if (!leafContent) return null;
@@ -252,8 +259,18 @@ export class PaperEdgeResizer {
       this.positionIndicator(viewRect, rect, side, true);
       this.showBadge(this.formatBadgeText("spread", nextWidth, false, isTwoCol), pendingClientX, pendingClientY);
     } else {
-      const maxAllowed = Math.min(SINGLE_MAX_WIDTH, Math.max(SINGLE_MIN_WIDTH, Math.floor(viewRect.width - 28)));
-      const nextWidth = Math.round(Math.max(SINGLE_MIN_WIDTH, Math.min(maxAllowed, startWidth + 2 * delta)));
+      const gutter =
+        target.hasClass("cm-sizer") && document.body.hasClass("spr-cm-paginated")
+          ? parseFloat(window.getComputedStyle(target).getPropertyValue("--spr-cm-shadow-gutter")) || 0
+          : 0;
+      const sideAllowance = gutter > 0 ? gutter * 2 + 24 : 28;
+      const maxAllowed = Math.min(
+        SINGLE_MAX_WIDTH,
+        Math.max(SINGLE_MIN_WIDTH, Math.floor(viewRect.width - sideAllowance))
+      );
+      const nextWidth = Math.round(
+        Math.max(SINGLE_MIN_WIDTH, Math.min(maxAllowed, startWidth + 2 * delta))
+      );
 
       this.plugin.settings.paperWidth = nextWidth;
       document.body.style.setProperty("--spr-paper-width", `${nextWidth}px`);

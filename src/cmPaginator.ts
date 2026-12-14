@@ -259,6 +259,17 @@ function measureHeaderHeight(view: EditorView): number {
   return Math.round(headerH);
 }
 
+function isRootMarkdownEditor(view: EditorView): boolean {
+  const parent = view.dom.parentElement;
+  if (!parent || !parent.matches(".markdown-source-view.mod-cm6")) {
+    return false;
+  }
+  if (view.dom.closest(".cm-table-widget, .table-cell-wrapper, .cm-embed-block")) {
+    return false;
+  }
+  return Boolean(parent.closest('.workspace-leaf-content[data-type="markdown"] > .view-content'));
+}
+
 function computePlanForView(
   view: EditorView,
   plugin: SafariPaperReaderPlugin
@@ -267,12 +278,8 @@ function computePlanForView(
     return EMPTY_PLAN;
   }
 
-  // Only paginate full markdown notes (skip embedded canvas/popover mini editors)
-  if (
-    !view.dom.closest(
-      '.workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6'
-    )
-  ) {
+  // Only paginate root markdown note editors (strictly skip nested table-cell & embedded CM6 editors)
+  if (!isRootMarkdownEditor(view)) {
     return EMPTY_PLAN;
   }
 
@@ -366,10 +373,14 @@ export function createCmPaginatorExtension(plugin: SafariPaperReaderPlugin): Ext
       private lastLivePreview: boolean | null = null;
 
       constructor(private view: EditorView) {
-        this.scheduleRecompute(40);
+        if (isRootMarkdownEditor(view)) {
+          this.scheduleRecompute(40);
+        }
       }
 
       update(update: ViewUpdate): void {
+        if (!isRootMarkdownEditor(this.view)) return;
+
         const force = update.transactions.some((tr) =>
           tr.effects.some((e) => e.is(refreshCmPaginationEffect))
         );

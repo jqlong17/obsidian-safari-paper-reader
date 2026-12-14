@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type SafariPaperReaderPlugin from "./main";
+import type { TableColumnWidthsMap } from "./tableWidthStore";
 
 export type PaperTone = "white" | "warm";
 
@@ -15,6 +16,7 @@ export interface SafariPaperReaderSettings {
   hideStatusBar: boolean;
   beautifyTreeBlocks: boolean;
   enableEdgeResize: boolean;
+  enableTableColumnResize: boolean;
   singleColumnPaginated: boolean;
   showSpreadButton: boolean;
   spreadMaxWidth: number;
@@ -22,6 +24,7 @@ export interface SafariPaperReaderSettings {
   outlineOpen: boolean;
   exportIncludeDeskFrame: boolean;
   exportScale: number;
+  tableColumnWidths: TableColumnWidthsMap;
 }
 
 export const DEFAULT_SETTINGS: SafariPaperReaderSettings = {
@@ -36,13 +39,15 @@ export const DEFAULT_SETTINGS: SafariPaperReaderSettings = {
   hideStatusBar: true,
   beautifyTreeBlocks: true,
   enableEdgeResize: true,
+  enableTableColumnResize: true,
   singleColumnPaginated: true,
   showSpreadButton: true,
   spreadMaxWidth: 1480,
   showOutlineButton: false,
   outlineOpen: true,
   exportIncludeDeskFrame: true,
-  exportScale: 2
+  exportScale: 2,
+  tableColumnWidths: {}
 };
 
 export class SafariPaperReaderSettingTab extends PluginSettingTab {
@@ -119,6 +124,18 @@ export class SafariPaperReaderSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.enableEdgeResize)
           .onChange(async (value) => {
             this.plugin.settings.enableEdgeResize = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Table column resizing")
+      .setDesc("Drag any vertical column divider inside a table to resize that column independently. Double-click a divider to reset to smart auto width.")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.enableTableColumnResize)
+          .onChange(async (value) => {
+            this.plugin.settings.enableTableColumnResize = value;
             await this.plugin.saveSettings();
           })
       );

@@ -9,6 +9,8 @@ import {
   createTableLivePreviewSyncExtension,
   enhanceTablesInContainer
 } from "./tableEnhancer";
+import { TableColumnResizer } from "./tableColumnResizer";
+import { deleteSavedTableWidthsPath, renameSavedTableWidthsPath } from "./tableWidthStore";
 import { enhanceTreeBlocksInContainer } from "./treeBlockRenderer";
 import {
   createTreeLivePreviewExtension,
@@ -26,6 +28,7 @@ export default class SafariPaperReaderPlugin extends Plugin {
   private outlineManager: OutlinePopoverManager | null = null;
   private spreadManager: DualColumnSpreadManager | null = null;
   private tableController: TableOverflowController | null = null;
+  private tableColResizer: TableColumnResizer | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -33,6 +36,12 @@ export default class SafariPaperReaderPlugin extends Plugin {
     this.outlineManager = new OutlinePopoverManager(this);
     this.spreadManager = new DualColumnSpreadManager(this);
     this.tableController = new TableOverflowController(this);
+    this.tableColResizer = new TableColumnResizer(this, (container, filePath) => {
+      enhanceTablesInContainer(container, this.app, {
+        filePath,
+        tableColumnWidths: this.settings.tableColumnWidths
+      });
+    });
     this.resizer = new PaperEdgeResizer(this, () => {
       this.outlineManager?.repositionAll();
     });
@@ -136,17 +145,32 @@ export default class SafariPaperReaderPlugin extends Plugin {
       })
     );
     this.registerEvent(
-      this.app.vault.on("rename", (file) => {
+      this.app.vault.on("rename", (file, oldPath) => {
         if (file instanceof TFile && file.extension === "md") {
+          if (renameSavedTableWidthsPath(this.settings.tableColumnWidths, oldPath, file.path)) {
+            void this.saveSettingsQuiet();
+          }
           this.refreshLeafStates();
+        }
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file) => {
+        if (file instanceof TFile && file.extension === "md") {
+          if (deleteSavedTableWidthsPath(this.settings.tableColumnWidths, file.path)) {
+            void this.saveSettingsQuiet();
+          }
         }
       })
     );
 
     // Non-destructively enhance ASCII/Unicode tree code blocks and wide tables across Reading View, Two-Page View, and PNG export
-    this.registerMarkdownPostProcessor((el) => {
+    this.registerMarkdownPostProcessor((el, ctx) => {
       enhanceTreeBlocksInContainer(el);
-      enhanceTablesInContainer(el);
+      enhanceTablesInContainer(el, this.app, {
+        filePath: ctx.sourcePath || null,
+        tableColumnWidths: this.settings.tableColumnWidths
+      });
     });
 
     // Enhance ASCII/Unicode tree code blocks, wide table scroll states, and native live-editable pagination in CM6
@@ -181,6 +205,9 @@ export default class SafariPaperReaderPlugin extends Plugin {
     this.tableController?.destroy();
     this.tableController = null;
 
+    this.tableColResizer?.destroy();
+    this.tableColResizer = null;
+
     document.body.removeClass(
       "spr-enabled",
       "spr-cm-paginated",
@@ -188,7 +215,9 @@ export default class SafariPaperReaderPlugin extends Plugin {
       "spr-smart-inline-title",
       "spr-hide-properties",
       "spr-hide-status-bar",
-      "spr-tree-cards"
+      "spr-tree-cards",
+      "spr-col-resize-hover",
+      "spr-table-col-resizing"
     );
 
     const vars = [
@@ -212,11 +241,18 @@ export default class SafariPaperReaderPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const loaded = (await this.loadData()) as Partial<SafariPaperReaderSettings> | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
+    if (!this.settings.tableColumnWidths || typeof this.settings.tableColumnWidths !== "object") {
+      this.settings.tableColumnWidths = {};
+    }
   }
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
     this.applyAll();
+  }
+
+  async saveSettingsQuiet(): Promise<void> {
+    await this.saveData(this.settings);
   }
 
   applyCssVariables(): void {

@@ -96,15 +96,15 @@ body.spr-enabled.theme-dark.spr-cm-paginated .workspace-leaf-content[data-type="
     calc(100% - var(--spr-cm-shadow-gutter, 24px) * 2) 9px;
 }
 
-/* Allow full-width break/footer widgets to reach .cm-sizer edges cleanly */
-body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer,
-body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+/* Allow full-width break/footer widgets to reach root .cm-sizer edges cleanly (never leak into nested table-cell editors) */
+body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer,
+body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content {
   overflow: visible !important;
   contain: none !important;
   clip-path: none !important;
 }
 
-body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+body.spr-enabled.spr-cm-paginated .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content {
   min-height: 0;
   padding-bottom: 0 !important;
 }

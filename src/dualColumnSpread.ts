@@ -605,7 +605,9 @@ export class DualColumnSpreadManager {
 
       prepareBlocksForPagination(measureEl, {
         beautifyTreeBlocks: this.plugin.settings.beautifyTreeBlocks,
-        hidePropertiesInDocument: this.plugin.settings.hidePropertiesInDocument
+        hidePropertiesInDocument: this.plugin.settings.hidePropertiesInDocument,
+        filePath: file.path,
+        tableColumnWidths: this.plugin.settings.tableColumnWidths
       });
 
       // Let fonts, callouts, and Mermaid SVGs settle one frame before measuring heights
@@ -638,7 +640,10 @@ export class DualColumnSpreadManager {
 
       const fragment = buildRowsFragment(pages, metrics.colsPerRow);
       state.rowsEl.replaceChildren(fragment);
-      enhanceTablesInContainer(state.rowsEl);
+      enhanceTablesInContainer(state.rowsEl, this.plugin.app, {
+        filePath: file.path,
+        tableColumnWidths: this.plugin.settings.tableColumnWidths
+      });
       state.lastLayoutKey = pendingImgWatch ? "" : layoutKey;
 
       if (resetScroll) {

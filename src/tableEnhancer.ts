@@ -2,19 +2,49 @@ import { App, MarkdownView } from "obsidian";
 import { Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
 import type SafariPaperReaderPlugin from "./main";
+import { applySavedTableWidthsInContainer } from "./tableColumnResizer";
+import type { TableColumnWidthsMap } from "./tableWidthStore";
+
+export interface TableEnhanceOptions {
+  filePath?: string | null;
+  tableColumnWidths?: TableColumnWidthsMap;
+}
 
 const SCROLLER_SELECTOR = ".spr-spread-table-wrap, .table-wrapper";
 const AUTO_COL_ATTR = "data-spr-auto-col";
 
-export function applySmartTableSizingInContainer(container: HTMLElement): void {
+interface ObsidianAppWithPlugins extends App {
+  plugins?: {
+    enabledPlugins?: Set<string>;
+  };
+}
+
+function isExternalTableResizerActive(app?: App): boolean {
+  const enabled = (app as ObsidianAppWithPlugins | undefined)?.plugins?.enabledPlugins;
+  return Boolean(
+    enabled &&
+      (enabled.has("table-column-resizer") ||
+        enabled.has("obsidian-table-width-plus") ||
+        enabled.has("cult-wide-tables"))
+  );
+}
+
+export function applySmartTableSizingInContainer(
+  container: HTMLElement,
+  skipAutoWidths = false
+): void {
   const tables = Array.from(container.querySelectorAll<HTMLTableElement>("table"));
   for (const table of tables) {
-    applySmartColumnWidths(table);
+    if (skipAutoWidths) {
+      clearAutoColumnStyles(table);
+    } else {
+      applySmartColumnWidths(table);
+    }
   }
 }
 
 export function syncTableScrollState(scroller: HTMLElement): void {
-  const table = scroller.querySelector<HTMLTableElement>(":scope > table");
+  const table = scroller.querySelector<HTMLTableElement>("table");
   if (!table) return;
 
   const shell = resolveTableShell(scroller);
@@ -22,13 +52,18 @@ export function syncTableScrollState(scroller: HTMLElement): void {
 
   shell.addClass("spr-table-shell");
 
-  const maxScroll = scroller.scrollWidth - scroller.clientWidth;
-  const isOverflowing = maxScroll > 3;
+  // Compare actual table box width (not scroller.scrollWidth) so Obsidian's 16px table-col-drag-handle
+  // outside the table border never triggers a phantom horizontal scrollbar on fitting tables.
+  const isOverflowing = table.offsetWidth - scroller.clientWidth > 3;
 
   shell.toggleClass("is-overflowing", isOverflowing);
 }
 
-export function enhanceTablesInContainer(container: HTMLElement): void {
+export function enhanceTablesInContainer(
+  container: HTMLElement,
+  app?: App,
+  options?: TableEnhanceOptions
+): void {
   // Ensure Reading View .el-table > table always has an inner .table-wrapper scroller
   const bareReadingTables = Array.from(container.querySelectorAll<HTMLTableElement>(".el-table > table"));
   for (const table of bareReadingTables) {
@@ -39,7 +74,19 @@ export function enhanceTablesInContainer(container: HTMLElement): void {
     scroller.appendChild(table);
   }
 
-  applySmartTableSizingInContainer(container);
+  // Apply persisted native Safari Paper Reader manual column widths synchronously BEFORE auto sizing
+  if (options?.tableColumnWidths) {
+    applySavedTableWidthsInContainer(container, options.filePath ?? null, options.tableColumnWidths);
+  }
+
+  // Never stamp auto min-width onto Live Preview / Reading View tables when an external
+  // column-resizer plugin is active (prevents first-click width jump from async [data-resizable] race).
+  const inManagedSpreadOrExport = Boolean(
+    container.matches(".spr-spread-rows, .spr-spread-overlay, .spr-export-paper") ||
+      container.closest(".spr-spread-overlay, .spr-export-paper")
+  );
+  const skipAutoWidths = !inManagedSpreadOrExport && isExternalTableResizerActive(app);
+  applySmartTableSizingInContainer(container, skipAutoWidths);
 
   const scrollers = Array.from(container.querySelectorAll<HTMLElement>(SCROLLER_SELECTOR));
   if (scrollers.length === 0) return;
@@ -61,8 +108,12 @@ export function enhanceTablesInContainer(container: HTMLElement): void {
 }
 
 function applySmartColumnWidths(table: HTMLTableElement): void {
-  // Yield 100% control whenever Table Column Resizer (or another plugin) manages explicit column widths
-  if (table.hasAttribute("data-column-widths")) {
+  // Yield 100% control whenever native drag-resized widths or an external resizer plugin manages this table
+  if (
+    table.hasAttribute("data-spr-col-widths") ||
+    table.hasAttribute("data-column-widths") ||
+    table.hasAttribute("data-resizable")
+  ) {
     clearAutoColumnStyles(table);
     return;
   }
@@ -161,25 +212,29 @@ function measureVisualCh(raw: string): number {
 }
 
 function resolveTableShell(scroller: HTMLElement): HTMLElement | null {
-  const parent = scroller.parentElement;
-  if (!parent) return null;
-  if (parent.matches(".spr-table-shell, .spr-spread-table-shell, .el-table, .cm-table-widget")) {
-    return parent;
-  }
-  return null;
+  return scroller.closest<HTMLElement>(
+    ".spr-spread-table-shell, .el-table, .cm-table-widget, .spr-table-shell"
+  );
 }
 
 export function createTableLivePreviewSyncExtension(plugin: SafariPaperReaderPlugin): Extension {
   return ViewPlugin.fromClass(
     class {
       private timer: number | null = null;
+      private readonly isRoot: boolean;
 
       constructor(private view: EditorView) {
-        this.scheduleSync();
+        const parent = view.dom.parentElement;
+        this.isRoot =
+          Boolean(parent && parent.matches(".markdown-source-view.mod-cm6")) &&
+          !view.dom.closest(".cm-table-widget, .table-cell-wrapper, .cm-embed-block");
+        if (this.isRoot) {
+          this.scheduleSync();
+        }
       }
 
       update(update: ViewUpdate): void {
-        if (!plugin.settings.enabled) return;
+        if (!this.isRoot || !plugin.settings.enabled) return;
         if (update.docChanged || update.viewportChanged || update.geometryChanged) {
           this.scheduleSync();
         }
@@ -192,12 +247,29 @@ export function createTableLivePreviewSyncExtension(plugin: SafariPaperReaderPlu
         }
       }
 
+      private resolveFilePath(): string | null {
+        const leafContent = this.view.dom.closest<HTMLElement>(
+          '.workspace-leaf-content[data-type="markdown"]'
+        );
+        if (!leafContent) return null;
+        let found: string | null = null;
+        plugin.app.workspace.iterateAllLeaves((leaf) => {
+          if (leaf.view instanceof MarkdownView && leaf.view.containerEl === leafContent) {
+            found = leaf.view.file?.path ?? null;
+          }
+        });
+        return found;
+      }
+
       private scheduleSync(): void {
         if (this.timer !== null) return;
         this.timer = window.setTimeout(() => {
           this.timer = null;
           if (!plugin.settings.enabled) return;
-          enhanceTablesInContainer(this.view.dom);
+          enhanceTablesInContainer(this.view.dom, plugin.app, {
+            filePath: this.resolveFilePath(),
+            tableColumnWidths: plugin.settings.tableColumnWidths
+          });
         }, 60);
       }
     }
@@ -233,9 +305,13 @@ export class TableOverflowController {
   syncAllVisible(): void {
     if (!this.plugin.settings.enabled) return;
     const app: App = this.plugin.app;
+    const tableColumnWidths = this.plugin.settings.tableColumnWidths;
     app.workspace.iterateAllLeaves((leaf) => {
       if (!(leaf.view instanceof MarkdownView)) return;
-      enhanceTablesInContainer(leaf.view.containerEl);
+      enhanceTablesInContainer(leaf.view.containerEl, app, {
+        filePath: leaf.view.file?.path ?? null,
+        tableColumnWidths
+      });
     });
   }
 }

@@ -96,13 +96,13 @@ body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content >
   box-shadow: var(--spr-paper-shadow);
 }
 
-/* Fill paper sheet inner width cleanly without double-narrowing */
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .markdown-preview-sizer > div,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .inline-title,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .metadata-container,
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .embedded-backlinks {
+/* Fill root note paper sheet inner width cleanly without leaking into nested table-cell CM6 editors */
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer > div,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .inline-title,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .metadata-container,
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .embedded-backlinks {
   --file-line-width: 100%;
   max-width: 100%;
   margin-left: 0;
@@ -110,11 +110,11 @@ body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .embe
 }
 
 /* Ensure clicking on blank paper body below inline-title focuses CM6 without altering CM6's horizontal flex layout */
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer {
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer {
   width: 100%;
 }
 
-body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content {
   width: 100%;
   min-height: 280px;
 }

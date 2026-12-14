@@ -2,6 +2,23 @@
 
 All notable changes to **Safari Paper Reader** are documented in this file.
 
+## [1.3.0] - 2026-12-14
+
+### Added
+- **Built-in native table column drag-resizer (zero Markdown pollution)**:
+  - Hover over any column divider (`±6px`) inside Live Preview, Reading View, or Two-Column Mode to drag-resize any column independently (`48px–960px`) with a live Apple-blue guide, pixel width pill, and `rAF`-coalesced 60/120fps updates — zero DOM handles injected into `<th>` so CodeMirror 6 Live Preview never conflicts.
+  - Persists column widths inside `data.json` keyed by normalized header fingerprint + occurrence index (`src/tableWidthStore.ts`), keeping `.md` files 100% clean, with automatic vault `rename` migration and `delete` cleanup.
+  - **Double-click any column divider** to reset the table cleanly back to smart content-aware auto column widths (`Auto · Reset`).
+  - Unified across all four rendering paths: **Live Preview**, **Reading View**, **Two-Column Spread** (including live-linked split tables across pages), and **2x Retina PNG Export** (`src/pngExporter.ts`).
+  - Added setting toggle `Resize table columns by dragging dividers` (enabled by default) and 6 unit tests covering `tableWidthStore` (32 unit tests total).
+
+### Fixed
+- **Zero-jump Live Preview table editing**:
+  - Isolated root CodeMirror 6 editors from Obsidian's nested table-cell CM6 editors in both `src/cmPaginator.ts` (`isRootMarkdownEditor`) and root `.cm-sizer` CSS rules, preventing phantom `1 / 1` paginators or `min-height: 280px` from leaking into table cells.
+  - Matched nested `.cm-s-obsidian` / `.cm-editor` cell-editor typography (`--font-text-size`, `--editor-font-size`, `--line-height-normal`) 1:1 to rendered `th`/`td` cells, eliminating first-click row-height and table-height jumps completely (`0.0px` delta).
+  - Updated `syncTableScrollState` to measure `table.offsetWidth - scroller.clientWidth` so Obsidian's external `16px` column drag handle no longer triggers phantom horizontal scrollbars on fitting tables.
+  - Improved paper-edge drag clamping in `spr-cm-paginated` mode and added drag-state yield guards between paper-edge resizing and table-column resizing.
+
 ## [1.2.2] - 2026-12-14
 
 ### Changed & Fixed
