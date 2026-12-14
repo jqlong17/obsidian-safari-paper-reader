@@ -306,6 +306,16 @@ body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .embe
   margin-right: 0;
 }
 
+/* Ensure clicking on blank paper body below inline-title focuses CM6 without altering CM6's horizontal flex layout */
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer {
+  width: 100%;
+}
+
+body.spr-enabled .workspace-leaf-content[data-type="markdown"] .cm-sizer > .cm-contentContainer > .cm-content {
+  width: 100%;
+  min-height: 280px;
+}
+
 @media (max-width: 640px) {
   body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view,
   body.spr-enabled .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller {

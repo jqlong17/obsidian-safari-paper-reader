@@ -55,32 +55,50 @@ export class DualColumnSpreadManager {
       this.handleKeydown(e);
     });
 
-    // Exit dual-column mode cleanly when user clicks Obsidian's native reading/edit toggle
-    this.plugin.registerDomEvent(document, "click", (e: MouseEvent) => {
-      const target = e.target;
-      if (!(target instanceof HTMLElement)) return;
-      if (target.closest(".spr-spread-action")) return;
-      const otherAction = target.closest<HTMLElement>(".view-header > .view-actions > .view-action");
-      if (!otherAction) return;
-      const leafContent = otherAction.closest(".workspace-leaf-content");
-      if (!leafContent || !leafContent.hasClass("spr-spread-active")) return;
-      const label = (otherAction.getAttribute("aria-label") ?? "").toLowerCase();
-      if (
-        label.includes("edit") ||
-        label.includes("reading") ||
-        label.includes("view") ||
-        label.includes("编辑") ||
-        label.includes("阅读")
-      ) {
-        for (const leaf of Array.from(this.spreads.keys())) {
-          if (leaf.view instanceof MarkdownView && leaf.view.containerEl === leafContent) {
-            this.closeSpread(leaf);
-            this.syncButtonState(leaf);
-            break;
+    // Exit dual-column mode cleanly when user clicks Obsidian's native reading/edit toggle.
+    // Use capture phase so if the underlying view is ALREADY in editing mode ("source"),
+    // clicking the toggle exits the read-only spread straight into editing instead of
+    // letting Obsidian flip the underlying note into Reading View.
+    this.plugin.registerDomEvent(
+      document,
+      "click",
+      (e: MouseEvent) => {
+        const target = e.target;
+        if (!target || typeof (target as Node).instanceOf !== "function" || !(target as Node).instanceOf(HTMLElement)) return;
+        const targetEl = target as HTMLElement;
+        if (targetEl.closest(".spr-spread-action")) return;
+        const otherAction = targetEl.closest<HTMLElement>(".view-header > .view-actions > .view-action");
+        if (!otherAction) return;
+        const leafContent = otherAction.closest(".workspace-leaf-content");
+        if (!leafContent || !leafContent.hasClass("spr-spread-active")) return;
+        const label = (otherAction.getAttribute("aria-label") ?? "").toLowerCase();
+        if (
+          label.includes("edit") ||
+          label.includes("reading") ||
+          label.includes("view") ||
+          label.includes("编辑") ||
+          label.includes("阅读")
+        ) {
+          for (const leaf of Array.from(this.spreads.keys())) {
+            if (leaf.view instanceof MarkdownView && leaf.view.containerEl === leafContent) {
+              const view = leaf.view;
+              const alreadyEditing = view.getMode() === "source";
+              if (alreadyEditing) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+              this.closeSpread(leaf);
+              this.syncButtonState(leaf);
+              if (alreadyEditing) {
+                window.setTimeout(() => view.editor.focus(), 0);
+              }
+              break;
+            }
           }
         }
-      }
-    });
+      },
+      true
+    );
   }
 
   destroy(): void {
@@ -120,7 +138,12 @@ export class DualColumnSpreadManager {
         if (!currentFile) {
           this.closeSpread(leaf);
         } else if (currentFile.path !== activeSpread.filePath) {
-          void this.renderSpreadContent(activeSpread, currentFile, true, true);
+          // Switching to a newly created blank note should exit read-only spread so user can type immediately
+          if (currentFile.stat.size === 0) {
+            this.closeSpread(leaf);
+          } else {
+            void this.renderSpreadContent(activeSpread, currentFile, true, true);
+          }
         } else {
           void this.renderSpreadContent(activeSpread, currentFile, false, false);
         }
