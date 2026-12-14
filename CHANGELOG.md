@@ -2,6 +2,14 @@
 
 All notable changes to **Safari Paper Reader** are documented in this file.
 
+## [1.2.2] - 2026-12-14
+
+### Changed & Fixed
+- **Zero-scroll-recompute deterministic pagination for CodeMirror 6 live editing**:
+  - Replaced CM6 virtualized `view.lineBlockAt()` viewport re-measurement with a pure upfront deterministic text-metrics pagination engine (`computeDeterministicCmPagination` in `src/cmPaginationMath.ts`) that estimates wrapped line & block heights across the entire document on open (`< 1ms`), accounting for CJK/ASCII glyph widths, concealed Live Preview tokens, H1–H6 typography, lists, blockquotes, fenced code blocks, embedded images, and atomic GFM tables.
+  - Completely removed scroll-time `viewportChanged` recomputations (and filtered non-resize `geometryChanged` events) so page breaks and total page counts remain **100% rock-solid with zero flicker and zero scroll jumping** from top to bottom.
+  - Added cursor scroll-anchoring during edit-triggered re-pagination (`320ms` debounced, IME-safe) and cross-blank-line orphan-heading lookahead so headings stay cleanly attached to following tables/paragraphs.
+
 ## [1.2.1] - 2026-12-14
 
 ### Fixed

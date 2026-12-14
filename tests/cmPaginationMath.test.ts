@@ -1,186 +1,137 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BlockLike,
-  LineSampleInput,
-  computeCmBreaksFromSamples,
-  deduplicateLineBlockSamples,
-  measureBlockHeightExcluding
+  computeDeterministicCmPagination,
+  estimateTextPixelWidth,
+  stripLivePreviewSyntax
 } from "../src/cmPaginationMath";
 
-class FakeBreakWidget {
-  constructor(public readonly h: number) {}
-}
-class FakeFooterWidget {
-  constructor(public readonly h: number) {}
-}
-class FakeTableWidget {}
-
-const isOwnWidget = (w: unknown) => w instanceof FakeBreakWidget || w instanceof FakeFooterWidget;
-
-function makeTextBlock(from: number, to: number, height: number): BlockLike {
-  return { from, to, height, type: 0, widget: null };
+function toLineRecords(markdown: string): Array<{ from: number; text: string }> {
+  const rawLines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const out: Array<{ from: number; text: string }> = [];
+  let pos = 0;
+  for (const text of rawLines) {
+    out.push({ from: pos, text });
+    pos += text.length + 1;
+  }
+  return out;
 }
 
-function makeWidgetBlock(from: number, to: number, height: number, widget: unknown): BlockLike {
-  return { from, to, height, type: 1, widget };
-}
-
-function joinBlocks(parts: BlockLike[]): BlockLike {
-  return {
-    from: parts[0].from,
-    to: parts[parts.length - 1].to,
-    height: parts.reduce((acc, p) => acc + p.height, 0),
-    type: parts,
-    widget: null
-  };
-}
-
-describe("measureBlockHeightExcluding", () => {
-  it("strips our own page break and footer widget heights from composite CM6 BlockInfo", () => {
-    const composite = joinBlocks([
-      makeWidgetBlock(500, 500, 240, new FakeBreakWidget(240)),
-      makeTextBlock(500, 540, 28),
-      makeWidgetBlock(540, 540, 620, new FakeFooterWidget(620))
-    ]);
-
-    assert.equal(composite.height, 888);
-    assert.equal(measureBlockHeightExcluding(composite, isOwnWidget), 28);
+describe("stripLivePreviewSyntax & estimateTextPixelWidth", () => {
+  it("strips concealed Live Preview tokens while keeping visible label text", () => {
+    assert.equal(
+      stripLivePreviewSyntax("参考 [[开发与工具/规范|测试规范]] 与 **核心不变量**（`foo`）"),
+      "参考 测试规范 与 核心不变量（foo）"
+    );
+    assert.equal(stripLivePreviewSyntax("[GitHub](https://github.com/example)"), "GitHub");
   });
 
-  it("preserves third-party / Obsidian content widgets such as Live Preview tables", () => {
-    const composite = joinBlocks([
-      makeWidgetBlock(100, 100, 180, new FakeBreakWidget(180)),
-      makeWidgetBlock(100, 380, 420, new FakeTableWidget())
-    ]);
-
-    assert.equal(measureBlockHeightExcluding(composite, isOwnWidget), 420);
+  it("estimates CJK characters significantly wider than narrow ASCII glyphs", () => {
+    const cjkW = estimateTextPixelWidth("中文排版宽度", 16);
+    const asciiW = estimateTextPixelWidth("iiiiii", 16);
+    assert.ok(cjkW > asciiW * 2.5);
   });
 });
 
-describe("deduplicateLineBlockSamples", () => {
-  it("counts a multi-line replaced Live Preview table block ONCE instead of once per source line", () => {
-    // 8-line table spanning character positions 100..499 with height 420px
-    const sharedTableBlock = makeWidgetBlock(100, 499, 420, new FakeTableWidget());
-    const inputs: LineSampleInput[] = [
-      { lineFrom: 0, block: makeTextBlock(0, 99, 36), isHeading: true },
-      ...Array.from({ length: 8 }, (_, idx) => ({
-        lineFrom: 100 + idx * 50,
-        block: sharedTableBlock,
-        isHeading: false
-      })),
-      { lineFrom: 500, block: makeTextBlock(500, 560, 28), isHeading: false }
-    ];
+describe("computeDeterministicCmPagination", () => {
+  it("is 100% deterministic across repeated calls (zero scroll-time drift or oscillation)", () => {
+    const md = [
+      "---",
+      "title: Spec",
+      "tags: [test]",
+      "---",
+      "",
+      "# 测试文档",
+      "",
+      ...Array.from(
+        { length: 60 },
+        (_, i) =>
+          `- **条目 ${i + 1}**：这是一段用于验证确定性折行与分页稳定性的中文混合段落，包含 \`CodeMirror 6\` 与 [链接](https://example.com)。`
+      )
+    ].join("\n");
 
-    const samples = deduplicateLineBlockSamples(inputs, isOwnWidget);
-    const totalHeight = samples.reduce((acc, s) => acc + s.height, 0);
-
-    assert.equal(totalHeight, 36 + 420 + 28);
-    assert.equal(samples[1].height, 420);
-    for (let i = 2; i <= 8; i++) {
-      assert.equal(samples[i].height, 0);
-    }
-  });
-});
-
-describe("CM6 pagination idempotence (bottom-scroll flicker regression)", () => {
-  it("produces the exact same plan after mounting break & footer widgets (zero oscillation / no phantom last page)", () => {
-    const pageBodyBudget = 800;
-    const sheetPadY = 44;
-    const rowGap = 20;
-
-    // Simulate a multi-page note whose last page is ~620px full (leaving 180px trailing fill)
-    const baseLines = Array.from({ length: 80 }, (_, i) => {
-      const from = i * 40;
-      const to = from + 38;
-      const height = i % 12 === 0 ? 40 : 32;
-      return { from, to, height, isHeading: i % 12 === 0 };
+    const lines = toLineRecords(md);
+    const first = computeDeterministicCmPagination({
+      lines,
+      contentWidth: 760,
+      fontSize: 15.5,
+      lineHeight: 1.85,
+      headerH: 0,
+      pageBodyBudget: 760,
+      isLivePreview: true
     });
 
-    // Pass 1: clean document with no pagination widgets yet
-    const pass1Inputs: LineSampleInput[] = baseLines.map((l) => ({
-      lineFrom: l.from,
-      block: makeTextBlock(l.from, l.to, l.height),
-      isHeading: l.isHeading
-    }));
-    const pass1 = computeCmBreaksFromSamples(
-      deduplicateLineBlockSamples(pass1Inputs, isOwnWidget),
-      0,
-      pageBodyBudget
-    );
-
-    assert.ok(pass1.totalPages >= 3);
-    assert.ok(pass1.trailingFillPx > 0);
-
-    // Pass 2: mount CmPageBreakWidget on every break line AND CmPageFooterWidget on the last line
-    const breakByPos = new Map(pass1.breaks.map((b) => [b.pos, b.fillPx]));
-    const pass2Inputs: LineSampleInput[] = baseLines.map((l, idx) => {
-      const parts: BlockLike[] = [];
-      const brFill = breakByPos.get(l.from);
-      if (brFill !== undefined) {
-        const brH = sheetPadY * 2 + rowGap + brFill;
-        parts.push(makeWidgetBlock(l.from, l.from, brH, new FakeBreakWidget(brH)));
-      }
-      parts.push(makeTextBlock(l.from, l.to, l.height));
-      if (idx === baseLines.length - 1) {
-        const footH = sheetPadY + pass1.trailingFillPx;
-        parts.push(makeWidgetBlock(l.to, l.to, footH, new FakeFooterWidget(footH)));
-      }
-      return {
-        lineFrom: l.from,
-        block: parts.length === 1 ? parts[0] : joinBlocks(parts),
-        isHeading: l.isHeading
-      };
-    });
-
-    const pass2 = computeCmBreaksFromSamples(
-      deduplicateLineBlockSamples(pass2Inputs, isOwnWidget),
-      0,
-      pageBodyBudget
-    );
-
-    assert.deepEqual(pass2, pass1);
-
-    // 5-pass consecutive fixed-point check (per Obsidian CM6 spec §2.1)
-    let prev = pass2;
-    for (let pass = 3; pass <= 5; pass++) {
-      const nextBreakByPos = new Map(prev.breaks.map((b) => [b.pos, b.fillPx]));
-      const nextInputs: LineSampleInput[] = baseLines.map((l, idx) => {
-        const parts: BlockLike[] = [];
-        const brFill = nextBreakByPos.get(l.from);
-        if (brFill !== undefined) {
-          const brH = sheetPadY * 2 + rowGap + brFill;
-          parts.push(makeWidgetBlock(l.from, l.from, brH, new FakeBreakWidget(brH)));
-        }
-        parts.push(makeTextBlock(l.from, l.to, l.height));
-        if (idx === baseLines.length - 1) {
-          const footH = sheetPadY + prev.trailingFillPx;
-          parts.push(makeWidgetBlock(l.to, l.to, footH, new FakeFooterWidget(footH)));
-        }
-        return {
-          lineFrom: l.from,
-          block: parts.length === 1 ? parts[0] : joinBlocks(parts),
-          isHeading: l.isHeading
-        };
+    assert.ok(first.totalPages >= 3 && first.totalPages <= 10);
+    for (let pass = 0; pass < 5; pass++) {
+      const next = computeDeterministicCmPagination({
+        lines,
+        contentWidth: 760,
+        fontSize: 15.5,
+        lineHeight: 1.85,
+        headerH: 0,
+        pageBodyBudget: 760,
+        isLivePreview: true
       });
-      const current = computeCmBreaksFromSamples(
-        deduplicateLineBlockSamples(nextInputs, isOwnWidget),
-        0,
-        pageBodyBudget
-      );
-      assert.deepEqual(current, pass1);
-      prev = current;
+      assert.deepEqual(next, first);
     }
   });
 
-  it("handles 0-byte blank untitled notes cleanly without phantom breaks or out-of-bounds indices", () => {
-    const emptyInput: LineSampleInput[] = [
-      { lineFrom: 0, block: makeTextBlock(0, 0, 26), isHeading: false }
-    ];
-    const samples = deduplicateLineBlockSamples(emptyInput, isOwnWidget);
-    const plan = computeCmBreaksFromSamples(samples, 56, 800);
+  it("handles 0-byte blank untitled notes cleanly without phantom breaks", () => {
+    const plan = computeDeterministicCmPagination({
+      lines: toLineRecords(""),
+      contentWidth: 760,
+      fontSize: 15.5,
+      lineHeight: 1.85,
+      headerH: 56,
+      pageBodyBudget: 760,
+      isLivePreview: true
+    });
+
     assert.equal(plan.totalPages, 1);
     assert.deepEqual(plan.breaks, []);
-    assert.equal(plan.trailingFillPx, 800 - 56 - 26);
+    assert.ok(plan.trailingFillPx > 600);
+  });
+
+  it("never inserts a page break inside an atomic Live Preview GFM table and moves orphan heading with it", () => {
+    const filler = Array.from(
+      { length: 16 },
+      (_, i) => `段落 ${i + 1}：普通正文内容占满当前页面上半部分。`
+    );
+    const table = [
+      "| 审核红线 | 禁止写法 | 合规替代 | 风险原因 |",
+      "| --- | --- | --- | --- |",
+      "| 禁止裸 DOM | `document.createElement` | `createEl` | 审核机器人拦截且不支持多窗口 |",
+      "| 禁止内联样式 | `el.style.width = ...` | `setCssProps` | 破坏主题覆盖能力与审核规则 |",
+      "| 禁止裸 instanceof | `el instanceof HTMLElement` | `el.instanceOf(...)` | Pop-out 独立窗口 Realm 隔离 |",
+      "| 禁止原生 fetch | `fetch(...)` | `requestUrl(...)` | 绕过 Obsidian 网络层易被拦截 |"
+    ];
+    const md = [...filler, "", "### 4.1 静态代码红线清单", "", ...table, "", "后续正文段落"].join(
+      "\n"
+    );
+    const lines = toLineRecords(md);
+    const headingLine = lines.find((l) => l.text.startsWith("### 4.1"))!;
+    const tableStartLine = lines.find((l) => l.text.startsWith("| 审核红线"))!;
+    const tableLastLine = lines.find((l) => l.text.startsWith("| 禁止原生 fetch"))!;
+
+    const plan = computeDeterministicCmPagination({
+      lines,
+      contentWidth: 720,
+      fontSize: 15.5,
+      lineHeight: 1.85,
+      headerH: 0,
+      pageBodyBudget: 740,
+      isLivePreview: true
+    });
+
+    assert.equal(plan.totalPages, 2);
+    // Heading + blank line + indivisible table move together to Page 2 (break placed at headingLine.from)
+    assert.equal(plan.breaks[0].pos, headingLine.from);
+    // Strictly zero breaks inside table interior rows
+    for (const br of plan.breaks) {
+      assert.ok(
+        br.pos <= tableStartLine.from || br.pos > tableLastLine.from,
+        `Unexpected break inside table at pos ${br.pos}`
+      );
+    }
   });
 });

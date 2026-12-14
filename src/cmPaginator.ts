@@ -15,11 +15,7 @@ import {
   WidgetType
 } from "@codemirror/view";
 import type SafariPaperReaderPlugin from "./main";
-import {
-  LineSampleInput,
-  computeCmBreaksFromSamples,
-  deduplicateLineBlockSamples
-} from "./cmPaginationMath";
+import { computeDeterministicCmPagination } from "./cmPaginationMath";
 import { computeSheetMetrics } from "./sheetMetrics";
 
 interface CmPageBreakSpec {
@@ -50,8 +46,6 @@ const EMPTY_PLAN: CmPaginationPlan = {
   trailingFillPx: 0,
   breaks: []
 };
-
-const HEADING_RE = /^#{1,6}\s+/;
 
 export const setCmPaginationEffect = StateEffect.define<CmPaginationPlan>();
 export const refreshCmPaginationEffect = StateEffect.define<null>();
@@ -173,10 +167,6 @@ class CmPageFooterWidget extends WidgetType {
   }
 }
 
-function isOwnPaginationWidget(widget: unknown): boolean {
-  return widget instanceof CmPageBreakWidget || widget instanceof CmPageFooterWidget;
-}
-
 function buildDecorationsFromPlan(plan: CmPaginationPlan, state: EditorState): DecorationSet {
   if (!plan.enabled) return Decoration.none;
 
@@ -278,7 +268,11 @@ function computePlanForView(
   }
 
   // Only paginate full markdown notes (skip embedded canvas/popover mini editors)
-  if (!view.dom.closest('.workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6')) {
+  if (
+    !view.dom.closest(
+      '.workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6'
+    )
+  ) {
     return EMPTY_PLAN;
   }
 
@@ -288,39 +282,29 @@ function computePlanForView(
   const doc = view.state.doc;
   const totalLines = doc.lines;
   const headerH = measureHeaderHeight(view);
-  const { sheetMinH, sheetPadY, footerBottom, rowGap, pageBodyBudget } = metrics;
+  const { sheetMinH, sheetPadY, footerBottom, rowGap, pageBodyBudget, bodyW } = metrics;
 
+  const contentRectW = Math.round(view.contentDOM.getBoundingClientRect().width);
+  const contentWidth = contentRectW >= 200 ? contentRectW : bodyW;
   const isLivePreview = Boolean(view.state.field(editorLivePreviewField, false));
-  let frontmatterEndLine = 0;
-  if (isLivePreview && totalLines >= 2 && doc.line(1).text.trim() === "---") {
-    for (let ln = 2; ln <= Math.min(totalLines, 80); ln++) {
-      if (doc.line(ln).text.trim() === "---") {
-        frontmatterEndLine = ln;
-        break;
-      }
-    }
-  }
 
-  const rawInputs: LineSampleInput[] = new Array(totalLines);
+  const lines: Array<{ from: number; text: string }> = new Array(totalLines);
   for (let i = 0; i < totalLines; i++) {
     const line = doc.line(i + 1);
-    const skipped = frontmatterEndLine > 0 && i + 1 <= frontmatterEndLine;
-    rawInputs[i] = {
-      lineFrom: line.from,
-      block: skipped ? null : view.lineBlockAt(line.from),
-      isHeading: HEADING_RE.test(line.text),
-      skipped
-    };
+    lines[i] = { from: line.from, text: line.text };
   }
 
-  // Strip our own CmPageBreakWidget / CmPageFooterWidget heights from composite BlockInfos
-  // and deduplicate multi-line replaced widgets (tables, tree cards) so pagination is 100% idempotent.
-  const samples = deduplicateLineBlockSamples(rawInputs, isOwnPaginationWidget);
-  const { breaks: rawBreaks, totalPages, trailingFillPx } = computeCmBreaksFromSamples(
-    samples,
+  // Pure deterministic pagination from full document text + container width + typography.
+  // Never reads CM6's virtualized line heights, so scrolling NEVER triggers re-pagination or jumps.
+  const { breaks: rawBreaks, totalPages, trailingFillPx } = computeDeterministicCmPagination({
+    lines,
+    contentWidth,
+    fontSize: plugin.settings.fontSize,
+    lineHeight: plugin.settings.lineHeight,
     headerH,
-    pageBodyBudget
-  );
+    pageBodyBudget,
+    isLivePreview
+  });
 
   const breaks: CmPageBreakSpec[] = rawBreaks.map((b, idx) => ({
     pos: b.pos,
@@ -377,6 +361,9 @@ export function createCmPaginatorExtension(plugin: SafariPaperReaderPlugin): Ext
     class {
       private timer: number | null = null;
       private lastPlan: CmPaginationPlan = EMPTY_PLAN;
+      private lastScrollerW = 0;
+      private lastScrollerH = 0;
+      private lastLivePreview: boolean | null = null;
 
       constructor(private view: EditorView) {
         this.scheduleRecompute(40);
@@ -398,16 +385,33 @@ export function createCmPaginatorExtension(plugin: SafariPaperReaderPlugin): Ext
           return;
         }
 
-        // Never immediately re-schedule from our own pagination effect dispatch
-        const isOwnDispatch = update.transactions.some((tr) =>
-          tr.effects.some((e) => e.is(setCmPaginationEffect))
-        );
-        if (isOwnDispatch && !update.docChanged) {
+        // Never recompute on scrolling (update.viewportChanged is intentionally ignored!)
+        // Only recompute on: (1) real document edits, (2) Live Preview <-> Source Mode switch,
+        // or (3) genuine container width/height resize (window resize / sidebar toggle).
+        const isLivePreview = Boolean(update.state.field(editorLivePreviewField, false));
+        const modeChanged =
+          this.lastLivePreview !== null && this.lastLivePreview !== isLivePreview;
+        this.lastLivePreview = isLivePreview;
+
+        if (modeChanged) {
+          this.scheduleRecompute(40);
           return;
         }
 
-        if (update.docChanged || update.viewportChanged || update.geometryChanged) {
-          this.scheduleRecompute(update.docChanged ? 110 : 70);
+        if (update.docChanged) {
+          this.scheduleRecompute(320);
+          return;
+        }
+
+        if (update.geometryChanged) {
+          const scrollerW = Math.floor(this.view.scrollDOM.clientWidth);
+          const scrollerH = Math.floor(this.view.scrollDOM.clientHeight);
+          const resized =
+            Math.abs(scrollerW - this.lastScrollerW) >= 4 ||
+            Math.abs(scrollerH - this.lastScrollerH) >= 12;
+          if (resized && scrollerW > 0 && scrollerH > 0) {
+            this.scheduleRecompute(120);
+          }
         }
       }
 
@@ -446,6 +450,10 @@ export function createCmPaginatorExtension(plugin: SafariPaperReaderPlugin): Ext
           return;
         }
 
+        this.lastScrollerW = Math.floor(this.view.scrollDOM.clientWidth);
+        this.lastScrollerH = Math.floor(this.view.scrollDOM.clientHeight);
+        this.lastLivePreview = Boolean(this.view.state.field(editorLivePreviewField, false));
+
         const nextPlan = computePlanForView(this.view, plugin);
 
         const sizer = this.view.dom.querySelector<HTMLElement>(".cm-sizer");
@@ -476,11 +484,31 @@ export function createCmPaginatorExtension(plugin: SafariPaperReaderPlugin): Ext
         }
 
         if (plansEqual(this.lastPlan, nextPlan)) return;
-        this.lastPlan = nextPlan;
 
+        // Preserve cursor visual Y position across edit-triggered re-pagination (zero screen jump)
+        const shouldAnchor = this.lastPlan.enabled && nextPlan.enabled;
+        const anchorPos = this.view.state.selection.main.head;
+        const beforeTop = shouldAnchor ? (this.view.coordsAtPos(anchorPos)?.top ?? null) : null;
+
+        this.lastPlan = nextPlan;
         this.view.dispatch({
           effects: setCmPaginationEffect.of(nextPlan)
         });
+
+        if (beforeTop !== null) {
+          const win = this.view.dom.ownerDocument.defaultView ?? window;
+          win.requestAnimationFrame(() => {
+            if (!this.view.dom.isConnected) return;
+            const safePos = Math.min(anchorPos, this.view.state.doc.length);
+            const afterTop = this.view.coordsAtPos(safePos)?.top ?? null;
+            if (afterTop !== null) {
+              const delta = afterTop - beforeTop;
+              if (Math.abs(delta) > 2 && Math.abs(delta) < 1200) {
+                this.view.scrollDOM.scrollTop += delta;
+              }
+            }
+          });
+        }
       }
     }
   );
