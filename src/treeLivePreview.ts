@@ -43,6 +43,11 @@ class TreeBlockWidget extends WidgetType {
     this.to = to;
   }
 
+  get estimatedHeight(): number {
+    const lineCount = Math.max(2, this.raw.split("\n").length);
+    return Math.min(900, Math.round(lineCount * 24 + 44));
+  }
+
   eq(other: TreeBlockWidget): boolean {
     return (
       other.raw === this.raw &&

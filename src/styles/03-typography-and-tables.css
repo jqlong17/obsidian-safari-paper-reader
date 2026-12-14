@@ -93,6 +93,12 @@ body.spr-enabled .markdown-rendered pre .copy-code-button {
   transition: opacity 0.14s ease, background-color 0.14s ease;
 }
 
+@media (hover: none), (pointer: coarse) {
+  body.spr-enabled .markdown-rendered pre .copy-code-button {
+    opacity: 0.85;
+  }
+}
+
 body.spr-enabled .markdown-rendered pre:hover .copy-code-button {
   opacity: 1;
 }

@@ -78,6 +78,19 @@ export class PaperEdgeResizer {
     return this.plugin.settings.enabled && this.plugin.settings.enableEdgeResize;
   }
 
+  private getVisibleSheetRect(sheet: HTMLElement): DOMRect {
+    const raw = sheet.getBoundingClientRect();
+    if (!sheet.hasClass("cm-sizer") || !document.body.hasClass("spr-cm-paginated")) {
+      return raw;
+    }
+    const gutter =
+      parseFloat(window.getComputedStyle(sheet).getPropertyValue("--spr-cm-shadow-gutter")) || 0;
+    if (gutter <= 0 || raw.width <= gutter * 2 + 120) {
+      return raw;
+    }
+    return new DOMRect(raw.left + gutter, raw.top, raw.width - gutter * 2, raw.height);
+  }
+
   private findEdgeHit(clientX: number, clientY: number): PaperEdgeHit | null {
     const el = document.elementFromPoint(clientX, clientY);
     if (!el || typeof el.instanceOf !== "function" || !el.instanceOf(HTMLElement)) return null;
@@ -132,7 +145,7 @@ export class PaperEdgeResizer {
       if (!sheet) continue;
       const computed = window.getComputedStyle(sheet);
       if (computed.display === "none" || computed.visibility === "hidden") continue;
-      const rect = sheet.getBoundingClientRect();
+      const rect = this.getVisibleSheetRect(sheet);
       if (rect.width < 120 || rect.height < 40) continue;
       if (
         clientY < Math.max(viewRect.top, rect.top) ||
@@ -246,7 +259,7 @@ export class PaperEdgeResizer {
       document.body.style.setProperty("--spr-paper-width", `${nextWidth}px`);
       this.onWidthLiveChange();
 
-      const rect = target.getBoundingClientRect();
+      const rect = this.getVisibleSheetRect(target);
       this.positionIndicator(viewRect, rect, side, true);
       this.showBadge(this.formatBadgeText("single", nextWidth), pendingClientX, pendingClientY);
     }

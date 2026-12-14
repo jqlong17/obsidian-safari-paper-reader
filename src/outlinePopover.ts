@@ -31,9 +31,12 @@ export class OutlinePopoverManager {
     // Only auto-dismiss on outside click / Escape when flipped over the paper in narrow screens
     this.plugin.registerDomEvent(document, "pointerdown", (e) => {
       const target = e.target;
-      if (!(target instanceof Node)) return;
+      if (!target || typeof (target as Node).instanceOf !== "function" || !(target as Node).instanceOf(Node)) {
+        return;
+      }
+      const targetNode = target as Node;
       for (const mount of this.mounts.values()) {
-        if (mount.isOpen && mount.hostEl.hasClass("is-flip-left") && !mount.hostEl.contains(target)) {
+        if (mount.isOpen && mount.hostEl.hasClass("is-flip-left") && !mount.hostEl.contains(targetNode)) {
           this.setOpen(mount, false, false);
         }
       }

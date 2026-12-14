@@ -1,5 +1,7 @@
-import { App, TFile } from "obsidian";
+import { App, Notice, TFile } from "obsidian";
 import {
+  buildRenamedNotePath,
+  isUntitledBasename,
   readMarkdownTableCell,
   replaceMarkdownLineRange,
   updateMarkdownTableCell
@@ -24,6 +26,114 @@ export interface SpreadInlineEditorHost {
   getActiveEditor: () => ActiveInlineEditor | null;
   setActiveEditor: (editor: ActiveInlineEditor | null) => void;
   invalidateAndRerender: (file: TFile) => Promise<void>;
+}
+
+/**
+ * Opens an in-place note title editor on `.inline-title` so users can rename notes
+ * (including newly created "未命名" / "Untitled" notes) directly inside paginated overlays.
+ */
+export function openInlineTitleEditor(
+  host: SpreadInlineEditorHost,
+  titleEl: HTMLElement
+): void {
+  const file = host.getFile();
+  if (!file) return;
+
+  const currentEditor = host.getActiveEditor();
+  if (currentEditor) {
+    void currentEditor.commit();
+    return;
+  }
+
+  const initialBase = file.basename;
+  const wrapEl = createDiv({ cls: "spr-inline-editor-wrap spr-title-editor-wrap" });
+  const input = wrapEl.createEl("input", {
+    type: "text",
+    cls: "spr-inline-title-editor"
+  });
+  input.value = initialBase;
+  input.setAttribute("placeholder", "输入笔记标题…");
+  input.setAttribute("spellcheck", "false");
+
+  let finished = false;
+
+  const restoreDom = () => {
+    wrapEl.remove();
+    titleEl.removeClass("spr-is-hidden-by-editor");
+  };
+
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    host.setActiveEditor(null);
+    restoreDom();
+  };
+
+  const commit = async () => {
+    if (finished) return;
+    finished = true;
+    host.setActiveEditor(null);
+    const nextRaw = input.value;
+    restoreDom();
+
+    const nextPath = buildRenamedNotePath(file.path, nextRaw);
+    if (!nextPath) return;
+
+    try {
+      await host.app.fileManager.renameFile(file, nextPath);
+      if (host.getOverlayEl().isConnected) {
+        await host.invalidateAndRerender(file);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      new Notice(`重命名失败：${msg}`);
+    }
+  };
+
+  host.setActiveEditor({
+    wrapEl,
+    originalEl: titleEl,
+    startLine: -1,
+    endLine: -1,
+    isAppend: false,
+    commit,
+    cancel
+  });
+
+  if (titleEl.parentNode) {
+    titleEl.parentNode.insertBefore(wrapEl, titleEl);
+    titleEl.addClass("spr-is-hidden-by-editor");
+  }
+
+  input.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      void commit();
+    }
+  });
+
+  input.addEventListener("blur", () => {
+    const win = wrapEl.ownerDocument.defaultView ?? window;
+    win.setTimeout(() => {
+      if (!finished && !wrapEl.contains(wrapEl.ownerDocument.activeElement)) {
+        void commit();
+      }
+    }, 40);
+  });
+
+  input.focus();
+  if (isUntitledBasename(initialBase)) {
+    input.select();
+  } else {
+    const len = input.value.length;
+    input.setSelectionRange(len, len);
+  }
 }
 
 /**
@@ -195,6 +305,7 @@ export function openInlineTableCellEditor(
 
   textarea.addEventListener("input", autoResize);
   textarea.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -211,8 +322,9 @@ export function openInlineTableCellEditor(
   });
 
   textarea.addEventListener("blur", () => {
-    window.setTimeout(() => {
-      if (!finished && !wrapEl.contains(document.activeElement)) {
+    const win = wrapEl.ownerDocument.defaultView ?? window;
+    win.setTimeout(() => {
+      if (!finished && !wrapEl.contains(wrapEl.ownerDocument.activeElement)) {
         void commit(0);
       }
     }, 40);
@@ -342,6 +454,7 @@ export function openInlineBlockEditor(
   textarea.addEventListener("input", autoResize);
 
   textarea.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -354,8 +467,9 @@ export function openInlineBlockEditor(
   });
 
   textarea.addEventListener("blur", () => {
-    window.setTimeout(() => {
-      if (!finished && !wrapEl.contains(document.activeElement)) {
+    const win = wrapEl.ownerDocument.defaultView ?? window;
+    win.setTimeout(() => {
+      if (!finished && !wrapEl.contains(wrapEl.ownerDocument.activeElement)) {
         void commit();
       }
     }, 40);

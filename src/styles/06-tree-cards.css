@@ -63,6 +63,18 @@ body.spr-enabled.spr-tree-cards .spr-tree-card:focus-within .spr-tree-toolbar {
   opacity: 1;
 }
 
+/* Keep card actions accessible on touch / mobile devices without hover */
+@media (hover: none), (pointer: coarse) {
+  body.spr-enabled.spr-tree-cards .spr-tree-toolbar {
+    opacity: 0.88;
+  }
+
+  body.spr-enabled.spr-tree-cards .spr-tree-btn {
+    min-height: 30px;
+    padding: 4px 10px;
+  }
+}
+
 body.spr-enabled.spr-tree-cards .spr-tree-btn {
   display: inline-flex;
   align-items: center;

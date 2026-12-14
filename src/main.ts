@@ -135,6 +135,13 @@ export default class SafariPaperReaderPlugin extends Plugin {
         }
       })
     );
+    this.registerEvent(
+      this.app.vault.on("rename", (file) => {
+        if (file instanceof TFile && file.extension === "md") {
+          this.refreshLeafStates();
+        }
+      })
+    );
 
     // Non-destructively enhance ASCII/Unicode tree code blocks and wide tables across Reading View, Two-Page View, and PNG export
     this.registerMarkdownPostProcessor((el) => {
@@ -149,6 +156,14 @@ export default class SafariPaperReaderPlugin extends Plugin {
 
     this.applyAll();
     this.app.workspace.onLayoutReady(() => {
+      // Register create listener after initial vault indexing so only genuinely new notes trigger it
+      this.registerEvent(
+        this.app.vault.on("create", (file) => {
+          if (file instanceof TFile && file.extension === "md") {
+            this.spreadManager?.noteNewlyCreatedFile(file);
+          }
+        })
+      );
       this.refreshLeafStates();
     });
   }

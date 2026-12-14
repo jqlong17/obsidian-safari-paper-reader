@@ -15,6 +15,11 @@ import {
   WidgetType
 } from "@codemirror/view";
 import type SafariPaperReaderPlugin from "./main";
+import {
+  LineSampleInput,
+  computeCmBreaksFromSamples,
+  deduplicateLineBlockSamples
+} from "./cmPaginationMath";
 import { computeSheetMetrics } from "./sheetMetrics";
 
 interface CmPageBreakSpec {
@@ -55,18 +60,34 @@ class CmPageBreakWidget extends WidgetType {
   private readonly pageNum: number;
   private readonly totalPages: number;
   private readonly fillPx: number;
+  private readonly sheetPadY: number;
+  private readonly rowGap: number;
 
-  constructor(pageNum: number, totalPages: number, fillPx: number) {
+  constructor(
+    pageNum: number,
+    totalPages: number,
+    fillPx: number,
+    sheetPadY: number,
+    rowGap: number
+  ) {
     super();
     this.pageNum = pageNum;
     this.totalPages = totalPages;
     this.fillPx = fillPx;
+    this.sheetPadY = sheetPadY;
+    this.rowGap = rowGap;
+  }
+
+  get estimatedHeight(): number {
+    return this.sheetPadY * 2 + this.rowGap + this.fillPx;
   }
 
   eq(other: CmPageBreakWidget): boolean {
     return (
       other.pageNum === this.pageNum &&
       other.totalPages === this.totalPages &&
+      other.sheetPadY === this.sheetPadY &&
+      other.rowGap === this.rowGap &&
       Math.abs(other.fillPx - this.fillPx) <= 4
     );
   }
@@ -98,33 +119,43 @@ class CmPageBreakWidget extends WidgetType {
 class CmPageFooterWidget extends WidgetType {
   private readonly totalPages: number;
   private readonly fillPx: number;
+  private readonly sheetPadY: number;
 
-  constructor(totalPages: number, fillPx: number) {
+  constructor(totalPages: number, fillPx: number, sheetPadY: number) {
     super();
     this.totalPages = totalPages;
     this.fillPx = fillPx;
+    this.sheetPadY = sheetPadY;
+  }
+
+  get estimatedHeight(): number {
+    return this.sheetPadY + this.fillPx + 18;
   }
 
   eq(other: CmPageFooterWidget): boolean {
     return (
       other.totalPages === this.totalPages &&
+      other.sheetPadY === this.sheetPadY &&
       Math.abs(other.fillPx - this.fillPx) <= 8
     );
   }
 
   toDOM(view: EditorView): HTMLElement {
     const footer = createDiv({ cls: "spr-cm-page-footer" });
+    const sheet = footer.createDiv({ cls: "spr-cm-page-footer-sheet" });
     if (this.fillPx > 0) {
-      footer.setCssProps({ "--spr-cm-fill-h": `${this.fillPx}px` });
+      sheet.setCssProps({ "--spr-cm-fill-h": `${this.fillPx}px` });
     }
 
-    footer.createDiv({
+    sheet.createDiv({
       cls: "spr-cm-page-number",
       text: `${this.totalPages} / ${this.totalPages}`
     });
 
+    footer.createDiv({ cls: "spr-cm-page-footer-desk" });
+
     // Clicking anywhere on the empty white area of the last page focuses the editor at document end
-    footer.addEventListener("mousedown", (e) => {
+    sheet.addEventListener("mousedown", (e) => {
       e.preventDefault();
       const endPos = view.state.doc.length;
       view.dispatch({
@@ -142,6 +173,10 @@ class CmPageFooterWidget extends WidgetType {
   }
 }
 
+function isOwnPaginationWidget(widget: unknown): boolean {
+  return widget instanceof CmPageBreakWidget || widget instanceof CmPageFooterWidget;
+}
+
 function buildDecorationsFromPlan(plan: CmPaginationPlan, state: EditorState): DecorationSet {
   if (!plan.enabled) return Decoration.none;
 
@@ -154,7 +189,13 @@ function buildDecorationsFromPlan(plan: CmPaginationPlan, state: EditorState): D
       br.pos,
       br.pos,
       Decoration.widget({
-        widget: new CmPageBreakWidget(br.pageNum, plan.totalPages, br.fillPx),
+        widget: new CmPageBreakWidget(
+          br.pageNum,
+          plan.totalPages,
+          br.fillPx,
+          plan.sheetPadY,
+          plan.rowGap
+        ),
         block: true,
         side: -1
       })
@@ -165,7 +206,7 @@ function buildDecorationsFromPlan(plan: CmPaginationPlan, state: EditorState): D
     docLen,
     docLen,
     Decoration.widget({
-      widget: new CmPageFooterWidget(plan.totalPages, plan.trailingFillPx),
+      widget: new CmPageFooterWidget(plan.totalPages, plan.trailingFillPx, plan.sheetPadY),
       block: true,
       side: 1
     })
@@ -190,10 +231,7 @@ function plansEqual(a: CmPaginationPlan, b: CmPaginationPlan): boolean {
   return true;
 }
 
-function computePageMetrics(
-  view: EditorView,
-  plugin: SafariPaperReaderPlugin
-) {
+function computePageMetrics(view: EditorView, plugin: SafariPaperReaderPlugin) {
   const scroller = view.scrollDOM;
   return computeSheetMetrics({
     containerWidth: scroller.clientWidth,
@@ -244,7 +282,6 @@ function computePlanForView(
     return EMPTY_PLAN;
   }
 
-  // Keep Source Mode & Live Preview both cleanly paginated
   const metrics = computePageMetrics(view, plugin);
   if (!metrics) return EMPTY_PLAN;
 
@@ -252,12 +289,6 @@ function computePlanForView(
   const totalLines = doc.lines;
   const headerH = measureHeaderHeight(view);
   const { sheetMinH, sheetPadY, footerBottom, rowGap, pageBodyBudget } = metrics;
-
-  // Measure each logical document line's text-block height using CM6's own height map
-  // (excludes our block widgets automatically, preventing any measurement feedback loop).
-  const lineHeights: number[] = new Array(totalLines);
-  const lineFroms: number[] = new Array(totalLines);
-  const isHeading: boolean[] = new Array(totalLines);
 
   const isLivePreview = Boolean(view.state.field(editorLivePreviewField, false));
   let frontmatterEndLine = 0;
@@ -270,62 +301,33 @@ function computePlanForView(
     }
   }
 
+  const rawInputs: LineSampleInput[] = new Array(totalLines);
   for (let i = 0; i < totalLines; i++) {
     const line = doc.line(i + 1);
-    lineFroms[i] = line.from;
-    isHeading[i] = HEADING_RE.test(line.text);
-    if (frontmatterEndLine > 0 && i + 1 <= frontmatterEndLine) {
-      lineHeights[i] = 0;
-      continue;
-    }
-    const block = view.lineBlockAt(line.from);
-    lineHeights[i] = Math.max(0, block.height);
+    const skipped = frontmatterEndLine > 0 && i + 1 <= frontmatterEndLine;
+    rawInputs[i] = {
+      lineFrom: line.from,
+      block: skipped ? null : view.lineBlockAt(line.from),
+      isHeading: HEADING_RE.test(line.text),
+      skipped
+    };
   }
 
-  const rawBreaks: Array<{ pos: number; fillPx: number }> = [];
-  let usedH = headerH;
-  let pageHasContent = headerH > 0;
+  // Strip our own CmPageBreakWidget / CmPageFooterWidget heights from composite BlockInfos
+  // and deduplicate multi-line replaced widgets (tables, tree cards) so pagination is 100% idempotent.
+  const samples = deduplicateLineBlockSamples(rawInputs, isOwnPaginationWidget);
+  const { breaks: rawBreaks, totalPages, trailingFillPx } = computeCmBreaksFromSamples(
+    samples,
+    headerH,
+    pageBodyBudget
+  );
 
-  let i = 0;
-  while (i < totalLines) {
-    const h = lineHeights[i];
-    if (h <= 0) {
-      i++;
-      continue;
-    }
-
-    // Orphan-heading protection: keep a heading attached to at least its next non-empty line
-    let neededH = h;
-    if (isHeading[i] && i + 1 < totalLines) {
-      for (let next = i + 1; next < Math.min(totalLines, i + 3); next++) {
-        if (lineHeights[next] > 0) {
-          neededH = h + lineHeights[next];
-          break;
-        }
-      }
-    }
-
-    if (pageHasContent && usedH + neededH > pageBodyBudget && lineFroms[i] > 0) {
-      const fillPx = Math.max(0, Math.round(pageBodyBudget - usedH));
-      rawBreaks.push({ pos: lineFroms[i], fillPx });
-      usedH = h;
-      pageHasContent = true;
-    } else {
-      usedH += h;
-      pageHasContent = true;
-    }
-    i++;
-  }
-
-  const totalPages = rawBreaks.length + 1;
   const breaks: CmPageBreakSpec[] = rawBreaks.map((b, idx) => ({
     pos: b.pos,
     pageNum: idx + 1,
     totalPages,
     fillPx: b.fillPx
   }));
-
-  const trailingFillPx = Math.max(0, Math.round(pageBodyBudget - usedH));
 
   return {
     enabled: true,
@@ -396,6 +398,14 @@ export function createCmPaginatorExtension(plugin: SafariPaperReaderPlugin): Ext
           return;
         }
 
+        // Never immediately re-schedule from our own pagination effect dispatch
+        const isOwnDispatch = update.transactions.some((tr) =>
+          tr.effects.some((e) => e.is(setCmPaginationEffect))
+        );
+        if (isOwnDispatch && !update.docChanged) {
+          return;
+        }
+
         if (update.docChanged || update.viewportChanged || update.geometryChanged) {
           this.scheduleRecompute(update.docChanged ? 110 : 70);
         }
@@ -405,6 +415,17 @@ export function createCmPaginatorExtension(plugin: SafariPaperReaderPlugin): Ext
         if (this.timer !== null) {
           window.clearTimeout(this.timer);
           this.timer = null;
+        }
+        const sizer = this.view.dom.querySelector<HTMLElement>(".cm-sizer");
+        if (sizer) {
+          sizer.setCssProps({
+            "--spr-cm-page-min-h": "",
+            "--spr-cm-page-pad-y": "",
+            "--spr-cm-page-footer-bottom": "",
+            "--spr-cm-page-gap": "",
+            "--spr-cm-bleed-l": "",
+            "--spr-cm-bleed-r": ""
+          });
         }
       }
 

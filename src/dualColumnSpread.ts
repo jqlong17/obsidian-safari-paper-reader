@@ -5,7 +5,7 @@ import {
   paginateMeasuredBlocks,
   prepareBlocksForPagination
 } from "./domPaginator";
-import { splitMarkdownBlocks } from "./markdownBlocks";
+import { isUntitledBasename, splitMarkdownBlocks } from "./markdownBlocks";
 import {
   PaginatedLayoutMode,
   SheetMetrics,
@@ -16,6 +16,7 @@ import {
   SpreadInlineEditorHost,
   openInlineBlockEditor,
   openInlineTableCellEditor,
+  openInlineTitleEditor,
   toggleTaskCheckboxInBlock
 } from "./spreadInlineEditor";
 import { enhanceTablesInContainer } from "./tableEnhancer";
@@ -51,6 +52,7 @@ export class DualColumnSpreadManager {
   private actions = new Map<WorkspaceLeaf, LeafActionMount>();
   private spreads = new Map<WorkspaceLeaf, LeafSpreadState>();
   private twoColLeaves = new Set<WorkspaceLeaf>();
+  private recentlyCreatedPaths = new Set<string>();
 
   constructor(plugin: SafariPaperReaderPlugin) {
     this.plugin = plugin;
@@ -113,6 +115,7 @@ export class DualColumnSpreadManager {
       this.closeSpread(leaf);
     }
     this.twoColLeaves.clear();
+    this.recentlyCreatedPaths.clear();
     for (const mount of this.actions.values()) {
       mount.paginateButtonEl.remove();
       mount.spreadButtonEl.remove();
@@ -120,13 +123,34 @@ export class DualColumnSpreadManager {
     this.actions.clear();
   }
 
+  noteNewlyCreatedFile(file: TFile): void {
+    this.recentlyCreatedPaths.add(file.path);
+    window.setTimeout(() => {
+      this.recentlyCreatedPaths.delete(file.path);
+    }, 5000);
+  }
+
+  private isFreshBlankNote(file: TFile): boolean {
+    if (this.recentlyCreatedPaths.has(file.path)) return true;
+    return file.stat.size === 0 && isUntitledBasename(file.basename);
+  }
+
   private resolveDesiredMode(leaf: WorkspaceLeaf, view: MarkdownView): PaginatedLayoutMode | null {
     if (!this.plugin.settings.enabled) return null;
     if (!view.file) return null;
 
-    // Two-column mode is always paginated AND directly editable in-place (even on blank notes)
+    // Newly created blank/untitled notes should never inherit two-column mode from the previous note
     if (this.twoColLeaves.has(leaf)) {
-      return "two-col";
+      const activeSpread = this.spreads.get(leaf);
+      const isSwitchedToFreshNote =
+        (!activeSpread || activeSpread.filePath !== view.file.path) &&
+        this.isFreshBlankNote(view.file);
+      if (isSwitchedToFreshNote) {
+        this.twoColLeaves.delete(leaf);
+        this.recentlyCreatedPaths.delete(view.file.path);
+      } else {
+        return "two-col";
+      }
     }
 
     // Single-column in Editing View ("source") is natively paginated live by CM6 (src/cmPaginator.ts).
@@ -223,6 +247,8 @@ export class DualColumnSpreadManager {
       this.twoColLeaves.delete(leaf);
     } else {
       if (!leaf.view.file) return;
+      // Explicit user click on the two-column icon overrides the new-note auto-exit guard
+      this.recentlyCreatedPaths.delete(leaf.view.file.path);
       this.twoColLeaves.add(leaf);
     }
     this.syncAllLeaves();
@@ -524,7 +550,8 @@ export class DualColumnSpreadManager {
       const showTitle = !this.plugin.settings.smartHideInlineTitle || !hasH1;
 
       if (showTitle) {
-        const titleEl = measureEl.createDiv({ cls: "inline-title" });
+        const titleEl = measureEl.createDiv({ cls: "inline-title spr-editable-title" });
+        titleEl.setAttribute("data-spr-title", "1");
         titleEl.setText(file.basename);
       }
 
@@ -691,13 +718,25 @@ export class DualColumnSpreadManager {
     // 3. External links or toolbar/copy buttons behave normally
     if (targetEl.closest("a, button, .spr-tree-btn")) return;
 
-    // Only Two-Column Mode supports direct in-place block editing inside the overlay
-    // (Single-column editing runs natively inside CM6 via src/cmPaginator.ts)
-    if (state.mode !== "two-col") return;
+    // 4. Do not interrupt user text selection for copying
+    const sel = (targetEl.ownerDocument.defaultView ?? window).getSelection();
+    if (sel && sel.toString().trim().length > 0) return;
 
     const editorHost = this.createInlineEditorHost(state);
 
-    // 4. Interactive task checkbox toggle directly inside Two-Column Mode
+    // 5. Clicking `.inline-title` renames the note in-place in BOTH single-column Reading View & Two-Column Mode
+    const titleEl = targetEl.closest<HTMLElement>('[data-spr-title="1"]');
+    if (titleEl) {
+      e.preventDefault();
+      openInlineTitleEditor(editorHost, titleEl);
+      return;
+    }
+
+    // Only Two-Column Mode supports direct in-place body block editing inside the overlay
+    // (Single-column editing runs natively inside CM6 via src/cmPaginator.ts)
+    if (state.mode !== "two-col") return;
+
+    // 6. Interactive task checkbox toggle directly inside Two-Column Mode
     if (targetEl.matches('input[type="checkbox"].task-list-item-checkbox')) {
       const checkbox = targetEl as HTMLInputElement;
       const blockEl = targetEl.closest<HTMLElement>("[data-spr-src-start][data-spr-src-end]");
@@ -708,11 +747,7 @@ export class DualColumnSpreadManager {
       return;
     }
 
-    // 5. Do not interrupt user text selection for copying
-    const sel = window.getSelection();
-    if (sel && sel.toString().trim().length > 0) return;
-
-    // 6. Click on empty-note prompt -> append new block
+    // 7. Click on empty-note prompt -> append new block
     const emptyPrompt = targetEl.closest<HTMLElement>('[data-spr-append="1"]');
     if (emptyPrompt) {
       e.preventDefault();
@@ -720,7 +755,7 @@ export class DualColumnSpreadManager {
       return;
     }
 
-    // 7. Click any cell inside a table -> cell-level in-place editing (keeps table rendered)
+    // 8. Click any cell inside a table -> cell-level in-place editing (keeps table rendered)
     const cellEl = targetEl.closest<HTMLTableCellElement>("th, td");
     if (cellEl) {
       const tableBlock = cellEl.closest<HTMLElement>("[data-spr-src-start][data-spr-src-end]");
@@ -743,7 +778,7 @@ export class DualColumnSpreadManager {
       }
     }
 
-    // 8. Click any rendered Markdown block -> open seamless in-place editor
+    // 9. Click any rendered Markdown block -> open seamless in-place editor
     const editableBlock = targetEl.closest<HTMLElement>("[data-spr-src-start][data-spr-src-end]");
     if (editableBlock) {
       const startLine = parseInt(editableBlock.getAttribute("data-spr-src-start") ?? "", 10);
@@ -755,14 +790,15 @@ export class DualColumnSpreadManager {
       }
     }
 
-    // 9. Click empty white area on the last paper sheet -> append new paragraph
+    // 10. Click empty white area on the last paper sheet -> replace empty prompt in place, or append new paragraph
     const sheetEl = targetEl.closest<HTMLElement>(".spr-spread-sheet");
     const allSheets = Array.from(state.rowsEl.querySelectorAll<HTMLElement>(".spr-spread-sheet"));
     if (sheetEl && allSheets.length > 0 && sheetEl === allSheets[allSheets.length - 1]) {
       const bodyEl = sheetEl.querySelector<HTMLElement>(":scope > .spr-spread-sheet-body");
       if (bodyEl) {
         e.preventDefault();
-        openInlineBlockEditor(editorHost, bodyEl, -1, -1, true);
+        const existingEmptyPrompt = bodyEl.querySelector<HTMLElement>('[data-spr-append="1"]');
+        openInlineBlockEditor(editorHost, existingEmptyPrompt ?? bodyEl, -1, -1, true);
       }
     }
   }

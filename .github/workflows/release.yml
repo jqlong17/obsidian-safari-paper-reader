@@ -46,14 +46,20 @@ jobs:
       - name: Install dependencies (reproducible)
         run: npm ci
 
-      - name: Verify manifest version matches tag
+      - name: Verify manifest, package, and versions match tag
         shell: bash
         run: |
+          TAG="${{ steps.meta.outputs.tag }}"
           MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
-          if [ "$MANIFEST_VERSION" != "${{ steps.meta.outputs.tag }}" ]; then
-            echo "manifest.json version ($MANIFEST_VERSION) does not match tag (${{ steps.meta.outputs.tag }})" >&2
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          HAS_VERSIONS_KEY=$(node -p "Object.prototype.hasOwnProperty.call(require('./versions.json'), '${TAG}')")
+          if [ "$MANIFEST_VERSION" != "$TAG" ] || [ "$PKG_VERSION" != "$TAG" ] || [ "$HAS_VERSIONS_KEY" != "true" ]; then
+            echo "Version mismatch: tag=${TAG}, manifest=${MANIFEST_VERSION}, package=${PKG_VERSION}, versionsKey=${HAS_VERSIONS_KEY}" >&2
             exit 1
           fi
+
+      - name: Run L0 Obsidian compliance checks
+        run: npm run lint
 
       - name: Run unit tests
         run: npm test

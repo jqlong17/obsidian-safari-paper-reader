@@ -1,9 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildRenamedNotePath,
+  isUntitledBasename,
   parseMarkdownTableRow,
   readMarkdownTableCell,
   replaceMarkdownLineRange,
+  sanitizeNoteTitle,
   splitMarkdownBlocks,
   updateMarkdownTableCell
 } from "../src/markdownBlocks";
@@ -132,5 +135,30 @@ describe("GFM table cell helpers", () => {
     const crlfTable = "| A | B |\r\n| --- | --- |\r\n| 1 | 2 |";
     const next = updateMarkdownTableCell(crlfTable, 0, 2, 1, 1, "42");
     assert.equal(next, "| A | B |\r\n| --- | --- |\r\n| 1 | 42 |");
+  });
+});
+
+describe("note title sanitization & rename path helpers", () => {
+  it("sanitizes illegal Obsidian/OS filename characters and trailing dots", () => {
+    assert.equal(sanitizeNoteTitle("  配水器/设计:方案*2026... "), "配水器 设计 方案 2026");
+    assert.equal(sanitizeNoteTitle("   ///   "), "");
+  });
+
+  it("detects default untitled note basenames across English and Chinese", () => {
+    assert.equal(isUntitledBasename("未命名"), true);
+    assert.equal(isUntitledBasename("未命名 2"), true);
+    assert.equal(isUntitledBasename("Untitled"), true);
+    assert.equal(isUntitledBasename("Untitled 12"), true);
+    assert.equal(isUntitledBasename("未命名项目方案"), false);
+  });
+
+  it("builds renamed path preserving folder and extension, or returns null on no-op", () => {
+    assert.equal(
+      buildRenamedNotePath("产品/ios/pobbot/用户/未命名.md", "用户画像"),
+      "产品/ios/pobbot/用户/用户画像.md"
+    );
+    assert.equal(buildRenamedNotePath("未命名.md", "工作日志"), "工作日志.md");
+    assert.equal(buildRenamedNotePath("产品/未命名.md", "未命名"), null);
+    assert.equal(buildRenamedNotePath("产品/未命名.md", "   "), null);
   });
 });

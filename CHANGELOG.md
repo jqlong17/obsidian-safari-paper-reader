@@ -2,6 +2,24 @@
 
 All notable changes to **Safari Paper Reader** are documented in this file.
 
+## [1.2.1] - 2026-12-14
+
+### Fixed
+- **Eliminated bottom-scroll oscillation & phantom last page in CM6 live pagination**:
+  - Extracted `src/cmPaginationMath.ts` to recursively strip our own `CmPageBreakWidget` and `CmPageFooterWidget` heights from CodeMirror 6's composite `BlockInfo` (`block.type` arrays), breaking the height-measurement feedback loop completely.
+  - Deduplicated multi-line `Decoration.replace({ block: true })` widgets (e.g., Obsidian Live Preview tables and tree cards) by `block.to` so their heights are counted once rather than once per source line.
+  - Added accurate `estimatedHeight` overrides to `CmPageBreakWidget`, `CmPageFooterWidget`, and `TreeBlockWidget`, and guarded against redundant self-dispatch recomputes.
+- **Truly independent floating paper sheets in Single-Column Paginated Mode**:
+  - Replaced `.cm-sizer`'s continuous outer `box-shadow` with an internal `24px` shadow gutter and C¹-continuous elliptical radial-gradient corner feathers across Page 1 top, every page break gap, and the final page footer — eliminating side shadow seams and sharp 90° corner cutoffs in both Light and Dark modes, while keeping edge-drag resizing aligned to the visible paper edge.
+- **New-note creation & direct inline title renaming**:
+  - Newly created blank/untitled notes automatically exit Two-Column Mode back to default single-column live editing so Obsidian's native title selection & focus work immediately.
+  - Clicking `.inline-title` inside Two-Column or Reading View paginated overlays now opens a borderless in-place title editor that sanitizes filenames and renames via `app.fileManager.renameFile` (updating wikilinks automatically), with full CJK IME (`isComposing`) protection across all inline editors.
+- **Pop-out window, hot-unload, mobile touch, and L0 CI hardening**:
+  - Switched inline editor blur checks, selection checks, and outside-click detection to cross-window safe `ownerDocument` / `.instanceOf(Node)`.
+  - Cleared all `--spr-cm-*` CSS variables on `.cm-sizer` inside `ViewPlugin.destroy()` for zero-residual plugin disable/reload.
+  - Kept tree card toolbar actions and code copy buttons visible with touch-friendly sizing on `@media (hover: none), (pointer: coarse)` mobile devices.
+  - Added `npm run lint` (`scripts/check-compliance.mjs`), expanded unit tests to 26 cases (including 5-pass CM6 fixed-point convergence and 0-byte empty note boundaries), and enforced L0 compliance + 4-way version alignment in `.github/workflows/release.yml`.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

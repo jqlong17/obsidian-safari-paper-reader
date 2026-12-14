@@ -330,3 +330,45 @@ export function updateMarkdownTableCell(
   lines[targetLineIdx] = `| ${cells.join(" | ")} |`;
   return lines.join(eol);
 }
+
+const ILLEGAL_FILENAME_CHARS_RE = /[\\/:*?"<>|#^[\]]+/g;
+const UNTITLED_BASENAME_RE = /^(?:untitled|未命名)(?:\s+\d+)?$/i;
+
+/**
+ * Sanitizes a user-typed note title into a valid Obsidian Markdown filename basename.
+ */
+export function sanitizeNoteTitle(raw: string): string {
+  return raw
+    .replace(/\r?\n/g, " ")
+    .replace(ILLEGAL_FILENAME_CHARS_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\.+$/, "")
+    .trim();
+}
+
+/**
+ * Returns true when a basename matches Obsidian's default untitled naming ("Untitled", "未命名", etc.).
+ */
+export function isUntitledBasename(basename: string): boolean {
+  return UNTITLED_BASENAME_RE.test(basename.trim());
+}
+
+/**
+ * Builds the new vault-relative `.md` path for renaming a note in its current folder,
+ * or returns `null` when the sanitized title is empty or unchanged.
+ */
+export function buildRenamedNotePath(currentPath: string, rawTitle: string): string | null {
+  const sanitized = sanitizeNoteTitle(rawTitle);
+  if (!sanitized) return null;
+
+  const slashIdx = currentPath.lastIndexOf("/");
+  const dir = slashIdx >= 0 ? currentPath.slice(0, slashIdx) : "";
+  const fileName = slashIdx >= 0 ? currentPath.slice(slashIdx + 1) : currentPath;
+  const dotIdx = fileName.lastIndexOf(".");
+  const ext = dotIdx > 0 ? fileName.slice(dotIdx) : ".md";
+  const currentBase = dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName;
+
+  if (sanitized === currentBase) return null;
+  return dir ? `${dir}/${sanitized}${ext}` : `${sanitized}${ext}`;
+}
