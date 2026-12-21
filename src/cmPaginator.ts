@@ -295,10 +295,10 @@ function computePlanForView(
   const contentWidth = contentRectW >= 200 ? contentRectW : bodyW;
   const isLivePreview = Boolean(view.state.field(editorLivePreviewField, false));
 
-  const lines: Array<{ from: number; text: string }> = new Array(totalLines);
+  const lines: Array<{ from: number; text: string }> = [];
   for (let i = 0; i < totalLines; i++) {
     const line = doc.line(i + 1);
-    lines[i] = { from: line.from, text: line.text };
+    lines.push({ from: line.from, text: line.text });
   }
 
   // Pure deterministic pagination from full document text + container width + typography.

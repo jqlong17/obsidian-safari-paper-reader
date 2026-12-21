@@ -27,11 +27,11 @@ export function normalizeColumnWidths(
   maxW = TABLE_COL_MAX_WIDTH
 ): number[] | null {
   if (!widths || colCount <= 0 || widths.length !== colCount) return null;
-  const clamped: number[] = new Array(colCount);
+  const clamped: number[] = [];
   for (let i = 0; i < colCount; i++) {
     const val = widths[i];
     if (typeof val !== "number" || !Number.isFinite(val)) return null;
-    clamped[i] = Math.round(Math.max(minW, Math.min(maxW, val)));
+    clamped.push(Math.round(Math.max(minW, Math.min(maxW, val))));
   }
   return clamped;
 }

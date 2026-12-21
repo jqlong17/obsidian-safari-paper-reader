@@ -197,9 +197,9 @@ export class PaperEdgeResizer {
     const x = side === "left" ? rect.left - 1.5 : rect.right - 1.5;
 
     this.indicator.setCssProps({
-      left: `${x}px`,
-      top: `${top}px`,
-      height: `${height}px`
+      "--spr-indicator-left": `${x}px`,
+      "--spr-indicator-top": `${top}px`,
+      "--spr-indicator-height": `${height}px`
     });
     this.indicator.addClass("is-visible");
     this.indicator.toggleClass("is-dragging", isDragging);
@@ -212,8 +212,8 @@ export class PaperEdgeResizer {
     }
     this.badge.setText(text);
     this.badge.setCssProps({
-      left: `${clientX}px`,
-      top: `${Math.max(44, clientY - 30)}px`
+      "--spr-badge-left": `${clientX}px`,
+      "--spr-badge-top": `${Math.max(44, clientY - 30)}px`
     });
     this.badge.addClass("is-visible");
     if (autoHideMs > 0) {

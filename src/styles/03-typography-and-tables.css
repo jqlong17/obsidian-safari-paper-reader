@@ -303,6 +303,9 @@ body.spr-table-col-resizing {
 
 .spr-col-resize-guide {
   position: fixed;
+  left: var(--spr-guide-left, 0px);
+  top: var(--spr-guide-top, 0px);
+  height: var(--spr-guide-height, 0px);
   width: 2px;
   border-radius: 99px;
   pointer-events: none;
@@ -409,7 +412,11 @@ body.spr-enabled .spr-spread-sheet-body table > tbody > tr > td {
 body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(3)) > :first-child,
 body.spr-enabled .spr-export-paper table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(3)) > :first-child,
 body.spr-enabled .spr-spread-sheet-body table:not([data-column-widths]):not([data-spr-col-widths="1"]) tr:has(> :nth-child(3)) > :first-child {
-  min-width: var(--spr-tbl-col1-min);
+  min-width: var(--spr-auto-min-w, var(--spr-tbl-col1-min));
+}
+
+[data-spr-auto-col="1"] {
+  min-width: var(--spr-auto-min-w);
 }
 
 body.spr-enabled div:is(.markdown-preview-view, .is-live-preview) table > tbody > tr:has(> td:nth-child(3)) > td:first-child,

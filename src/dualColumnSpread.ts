@@ -542,7 +542,7 @@ export class DualColumnSpreadManager {
     const measureEl = state.overlayEl.createDiv({
       cls: "spr-spread-measure spr-spread-sheet-body markdown-rendered"
     });
-    measureEl.setCssProps({ width: `${metrics.bodyW}px` });
+    measureEl.setCssProps({ "--spr-measure-w": `${metrics.bodyW}px` });
 
     try {
       const cache = this.plugin.app.metadataCache.getFileCache(file);

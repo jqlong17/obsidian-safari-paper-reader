@@ -446,9 +446,9 @@ export class OutlinePopoverManager {
       mount.hostEl.addClass("is-in-margin");
       mount.hostEl.removeClass("is-flip-left");
       mount.hostEl.setCssProps({
-        top: "20px",
-        left: `${leftPos}px`,
-        right: "auto",
+        "--spr-toc-top": "20px",
+        "--spr-toc-left": `${leftPos}px`,
+        "--spr-toc-right": "auto",
         "--spr-toc-open-width": `${maxWidth}px`
       });
       return;
@@ -459,9 +459,9 @@ export class OutlinePopoverManager {
     const rightOffset = rightGutter >= 50 ? Math.max(16, Math.round(rightGutter - 44)) : Math.max(18, Math.round(rightGutter + 14));
     const topOffset = rightGutter >= 50 ? 20 : 28;
     mount.hostEl.setCssProps({
-      top: `${topOffset}px`,
-      left: "auto",
-      right: `${rightOffset}px`,
+      "--spr-toc-top": `${topOffset}px`,
+      "--spr-toc-left": "auto",
+      "--spr-toc-right": `${rightOffset}px`,
       "--spr-toc-open-width": `${POPOVER_WIDTH}px`
     });
   }

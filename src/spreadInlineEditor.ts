@@ -106,7 +106,7 @@ export function openInlineTitleEditor(
   }
 
   input.addEventListener("keydown", (e) => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (e.isComposing || e.key === "Process") return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -214,8 +214,8 @@ export function openInlineTableCellEditor(
   textarea.setAttribute("spellcheck", "false");
 
   const autoResize = () => {
-    textarea.setCssProps({ height: "auto" });
-    textarea.setCssProps({ height: `${Math.max(22, textarea.scrollHeight)}px` });
+    textarea.setCssProps({ "--spr-editor-h": "auto" });
+    textarea.setCssProps({ "--spr-editor-h": `${Math.max(22, textarea.scrollHeight)}px` });
   };
 
   let finished = false;
@@ -305,7 +305,7 @@ export function openInlineTableCellEditor(
 
   textarea.addEventListener("input", autoResize);
   textarea.addEventListener("keydown", (e) => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (e.isComposing || e.key === "Process") return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -385,8 +385,8 @@ export function openInlineBlockEditor(
   textarea.setAttribute("spellcheck", "false");
 
   const autoResize = () => {
-    textarea.setCssProps({ height: "auto" });
-    textarea.setCssProps({ height: `${Math.max(32, textarea.scrollHeight)}px` });
+    textarea.setCssProps({ "--spr-editor-h": "auto" });
+    textarea.setCssProps({ "--spr-editor-h": `${Math.max(32, textarea.scrollHeight)}px` });
   };
 
   let finished = false;
@@ -454,7 +454,7 @@ export function openInlineBlockEditor(
   textarea.addEventListener("input", autoResize);
 
   textarea.addEventListener("keydown", (e) => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (e.isComposing || e.key === "Process") return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();

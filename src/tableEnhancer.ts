@@ -13,19 +13,18 @@ export interface TableEnhanceOptions {
 const SCROLLER_SELECTOR = ".spr-spread-table-wrap, .table-wrapper";
 const AUTO_COL_ATTR = "data-spr-auto-col";
 
-interface ObsidianAppWithPlugins extends App {
-  plugins?: {
-    enabledPlugins?: Set<string>;
-  };
-}
-
 function isExternalTableResizerActive(app?: App): boolean {
-  const enabled = (app as ObsidianAppWithPlugins | undefined)?.plugins?.enabledPlugins;
-  return Boolean(
-    enabled &&
-      (enabled.has("table-column-resizer") ||
-        enabled.has("obsidian-table-width-plus") ||
-        enabled.has("cult-wide-tables"))
+  if (!app || !("plugins" in app)) return false;
+  const plugins = app.plugins;
+  if (typeof plugins !== "object" || plugins === null || !("enabledPlugins" in plugins)) {
+    return false;
+  }
+  const enabled = plugins.enabledPlugins;
+  if (!(enabled instanceof Set)) return false;
+  return (
+    enabled.has("table-column-resizer") ||
+    enabled.has("obsidian-table-width-plus") ||
+    enabled.has("cult-wide-tables")
   );
 }
 
@@ -169,10 +168,10 @@ function applySmartColumnWidths(table: HTMLTableElement): void {
 
     if (th) {
       if (minW > 0) {
-        th.setCssProps({ "min-width": `${minW}px` });
+        th.setCssProps({ "--spr-auto-min-w": `${minW}px` });
         th.setAttribute(AUTO_COL_ATTR, "1");
       } else if (th.getAttribute(AUTO_COL_ATTR) === "1") {
-        th.setCssProps({ "min-width": "" });
+        th.setCssProps({ "--spr-auto-min-w": "" });
         th.removeAttribute(AUTO_COL_ATTR);
       }
     }
@@ -181,11 +180,11 @@ function applySmartColumnWidths(table: HTMLTableElement): void {
       const td = row.cells[colIdx] as HTMLElement | undefined;
       if (!td) continue;
       if (minW > 0 || nowrapBody) {
-        if (minW > 0) td.setCssProps({ "min-width": `${minW}px` });
+        if (minW > 0) td.setCssProps({ "--spr-auto-min-w": `${minW}px` });
         td.toggleClass("spr-col-nowrap", nowrapBody);
         td.setAttribute(AUTO_COL_ATTR, "1");
       } else if (td.getAttribute(AUTO_COL_ATTR) === "1") {
-        td.setCssProps({ "min-width": "" });
+        td.setCssProps({ "--spr-auto-min-w": "" });
         td.removeClass("spr-col-nowrap");
         td.removeAttribute(AUTO_COL_ATTR);
       }
@@ -196,7 +195,7 @@ function applySmartColumnWidths(table: HTMLTableElement): void {
 function clearAutoColumnStyles(table: HTMLTableElement): void {
   const marked = Array.from(table.querySelectorAll<HTMLElement>(`[${AUTO_COL_ATTR}="1"]`));
   for (const cell of marked) {
-    cell.setCssProps({ "min-width": "" });
+    cell.setCssProps({ "--spr-auto-min-w": "" });
     cell.removeClass("spr-col-nowrap");
     cell.removeAttribute(AUTO_COL_ATTR);
   }

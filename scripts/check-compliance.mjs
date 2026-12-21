@@ -55,12 +55,106 @@ function collectTsFiles(dir) {
   return out.sort();
 }
 
+function checkSetCssPropsCustomVars(source, rel, violations) {
+  const callRegex = /\.setCssProps\s*\(\s*\{/g;
+  let match;
+  while ((match = callRegex.exec(source)) !== null) {
+    const braceStart = match.index + match[0].length - 1;
+    let depth = 0;
+    let i = braceStart;
+    let quote = null;
+    let escaped = false;
+    let inLineComment = false;
+    let inBlockComment = false;
+    const entries = [];
+    let currentKeyStart = braceStart + 1;
+    let expectingKey = true;
+
+    // Extract top-level property keys inside `{ ... }`
+    for (; i < source.length; i++) {
+      const ch = source[i];
+      const next = source[i + 1];
+
+      if (inLineComment) {
+        if (ch === "\n") inLineComment = false;
+        continue;
+      }
+      if (inBlockComment) {
+        if (ch === "*" && next === "/") {
+          inBlockComment = false;
+          i++;
+        }
+        continue;
+      }
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+
+      if (ch === "/" && next === "/") {
+        inLineComment = true;
+        i++;
+        continue;
+      }
+      if (ch === "/" && next === "*") {
+        inBlockComment = true;
+        i++;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        quote = ch;
+        continue;
+      }
+
+      if (ch === "{" || ch === "(" || ch === "[") {
+        depth++;
+      } else if (ch === "}" || ch === ")" || ch === "]") {
+        depth--;
+        if (depth === 0) break;
+      } else if (depth === 1 && expectingKey && ch === ":") {
+        const rawKey = source.slice(currentKeyStart, i).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "").trim();
+        const keyOffset = currentKeyStart;
+        if (rawKey) {
+          const cleanKey = rawKey.replace(/^["']|["']$/g, "");
+          entries.push({ key: cleanKey, offset: keyOffset });
+        }
+        expectingKey = false;
+      } else if (depth === 1 && ch === ",") {
+        currentKeyStart = i + 1;
+        expectingKey = true;
+      }
+    }
+
+    for (const entry of entries) {
+      if (!entry.key.startsWith("--")) {
+        const lineNum = source.slice(0, entry.offset).split(/\r?\n/).length;
+        violations.push({
+          file: rel,
+          line: lineNum,
+          rule: "no-static-setcssprops-key",
+          message: `setCssProps() must only set CSS custom properties (--*), found "${entry.key}".`,
+          snippet: entry.key
+        });
+      }
+    }
+  }
+}
+
 const files = collectTsFiles(srcDir);
 const violations = [];
 
 for (const filePath of files) {
   const rel = path.relative(process.cwd(), filePath);
-  const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
+  const source = fs.readFileSync(filePath, "utf8");
+  const lines = source.split(/\r?\n/);
+
+  checkSetCssPropsCustomVars(source, rel, violations);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];

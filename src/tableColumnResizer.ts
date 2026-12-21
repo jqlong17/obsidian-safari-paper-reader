@@ -79,7 +79,7 @@ export function applyExplicitColumnWidths(table: HTMLTableElement, widths: reado
     for (let i = 0; i < Math.min(cells.length, widths.length); i++) {
       const cell = cells[i];
       if (cell.getAttribute(AUTO_COL_ATTR) === "1") {
-        cell.setCssProps({ "min-width": "" });
+        cell.setCssProps({ "--spr-auto-min-w": "" });
         cell.removeClass("spr-col-nowrap");
         cell.removeAttribute(AUTO_COL_ATTR);
       }
@@ -354,9 +354,9 @@ export class TableColumnResizer {
       return;
     }
     this.guideEl.setCssProps({
-      left: `${Math.round(x) - 1}px`,
-      top: `${Math.round(top)}px`,
-      height: `${Math.round(height)}px`
+      "--spr-guide-left": `${Math.round(x) - 1}px`,
+      "--spr-guide-top": `${Math.round(top)}px`,
+      "--spr-guide-height": `${Math.round(height)}px`
     });
     this.guideEl.addClass("is-visible");
     this.guideEl.toggleClass("is-dragging", isDragging);
@@ -369,8 +369,8 @@ export class TableColumnResizer {
     }
     this.badgeEl.setText(text);
     this.badgeEl.setCssProps({
-      left: `${clientX}px`,
-      top: `${Math.max(44, clientY - 30)}px`
+      "--spr-badge-left": `${clientX}px`,
+      "--spr-badge-top": `${Math.max(44, clientY - 30)}px`
     });
     this.badgeEl.addClass("is-visible");
     if (autoHideMs > 0) {

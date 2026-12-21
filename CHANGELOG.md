@@ -2,6 +2,20 @@
 
 All notable changes to **Safari Paper Reader** are documented in this file.
 
+## [1.3.1] - 2026-12-21
+
+### Fixed
+- **Obsidian Community Directory compliance (`obsidianmd/no-static-styles-assignment`)**:
+  - Replaced all non-custom-property keys in `setCssProps()` calls across `src/tableEnhancer.ts`, `src/tableColumnResizer.ts`, `src/dualColumnSpread.ts`, `src/outlinePopover.ts`, `src/paperResizer.ts`, and `src/spreadInlineEditor.ts` with `--spr-*` CSS custom properties (including `--spr-auto-min-w` for smart table column minimum widths), backed by stylesheet rules in `src/styles/*.css`.
+  - Strengthened `scripts/check-compliance.mjs` (`npm run lint`) with a static AST-free parser rule (`no-static-setcssprops-key`) that rejects any `setCssProps()` key not starting with `--`.
+- **TypeScript & DOM event cleanup**:
+  - Replaced untyped `new Array(...)` allocations in `src/cmPaginator.ts` and `src/tableWidthStore.ts` with typed arrays to eliminate `@typescript-eslint/no-unsafe-assignment` warnings.
+  - Replaced unnecessary type assertion in `src/tableEnhancer.ts` (`isExternalTableResizerActive`) with safe `in` / `Set` runtime narrowing.
+  - Replaced deprecated `KeyboardEvent.keyCode === 229` IME checks in `src/spreadInlineEditor.ts` with standard `e.isComposing || e.key === "Process"`.
+
+### Changed
+- **Developer workflow**: Added optional gitignored `.env.local` / `OBSIDIAN_PLUGIN_DIR` artifact sync support in `esbuild.config.mjs` (no-op when unset, keeping CI builds 100% reproducible).
+
 ## [1.3.0] - 2026-12-14
 
 ### Added

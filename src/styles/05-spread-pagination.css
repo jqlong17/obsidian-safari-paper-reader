@@ -75,6 +75,7 @@ body.spr-enabled .spr-spread-measure {
   position: absolute;
   top: 0;
   left: 0;
+  width: var(--spr-measure-w);
   visibility: hidden;
   pointer-events: none;
   z-index: -1;
