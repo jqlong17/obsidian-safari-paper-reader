@@ -1,15 +1,25 @@
 # Safari Paper Reader
 
+**English** | [简体中文](README_zh.md)
+
+[![Obsidian Community Plugin](https://img.shields.io/badge/Obsidian-Community%20Plugin-7C3AED?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/safari-paper-reader)
+[![GitHub Release](https://img.shields.io/github/v/release/jqlong17/obsidian-safari-paper-reader?color=0066CC)](https://github.com/jqlong17/obsidian-safari-paper-reader/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E)](LICENSE)
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pobbot)
+
 Transforms Obsidian Markdown notes into a **macOS Safari Reader–inspired floating paper sheet** over a matte desktop surface — with single-column paginated or infinite-height reading (100% native live editing), two-page continuous vertical reading, direct edge-drag width resizing, container-adaptive tables with native column resizing, structured tree cards, three paper themes (white / sepia / dark), optional floating outline card, and 1x / 2x / 3x Retina PNG export.
 
 ![Safari Paper Reader — Floating Paper Sheet, Edge-Drag Resizing & Structured Tree Card](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/hero-single-paper.png)
 
-Designed as a standalone plugin that works cleanly on top of Obsidian's default theme (or alongside community themes) and can be toggled on or off anytime with a single command.
+**Why a plugin instead of a theme?**
+- **Zero theme lock-in**: Works cleanly on top of Obsidian's default theme (or alongside community themes) and toggles on/off anytime with one command.
+- **100% native live editing**: Discrete paper pages inside CodeMirror 6 keep your native cursor, IME composition, selection, undo, and paste intact — with zero scroll-time flicker.
+- **Zero Markdown pollution**: Paper widths and dragged table column widths live strictly in plugin `data.json`, keeping your `.md` files 100% clean.
 
 ## Showcase
 
 ### Two-Page Continuous Vertical Reading
-Side-by-side discrete paper sheets with native vertical scrolling, symmetric top/bottom margins, resolution-adaptive sheet height (laptops to external 4K displays), smart list/table pagination, and symmetrical outer edge-drag resizing (`800px–2200px`).
+Side-by-side discrete paper sheets with native vertical scrolling, symmetric top/bottom margins, resolution-adaptive sheet height (laptops to external 4K displays), smart list/table pagination, direct in-place block & table-cell editing, and symmetrical outer edge-drag resizing (`800px–2200px`).
 
 ![Two-Page Continuous Vertical Reading Mode](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/two-page-continuous.png)
 
@@ -19,7 +29,7 @@ Switch between crisp Safari white, warm sepia paper, and dark mode. ASCII/Unicod
 ![Warm Paper and Dark Mode with Structured Tree Code Blocks](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/themes-and-tree-card.png)
 
 ### Adaptive Multi-Column Tables, Native Column Resizing & 2x Retina PNG Export
-Multi-column tables preserve compact numeric columns while keeping prose columns legible with smooth horizontal scrolling — and now include a **built-in native column drag-resizer** (zero Markdown pollution, double-click any divider to reset) unified across Live Preview, Reading View, Two-Page Mode, and 1x / 2x / 3x Retina PNG export.
+Multi-column tables preserve compact numeric columns while keeping prose columns legible with smooth horizontal scrolling — and include a **built-in native column drag-resizer** (zero Markdown pollution, double-click any divider to reset) unified across Live Preview, Reading View, Two-Page Mode, and 1x / 2x / 3x Retina PNG export.
 
 ![Adaptive Multi-Column Tables and 2x Retina PNG Export](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/table-and-png-export.png)
 
@@ -46,8 +56,8 @@ Multi-column tables preserve compact numeric columns while keeping prose columns
 
 ## Installation
 
-### From Obsidian Community Plugins
-1. Open **Settings → Community plugins → Browse**.
+### From Obsidian Community Plugins (Recommended)
+1. Open **Settings → Community plugins → Browse** (or open the [Obsidian Community Directory page](https://community.obsidian.md/plugins/safari-paper-reader)).
 2. Search for **Safari Paper Reader**.
 3. Click **Install**, then **Enable**.
 
@@ -60,13 +70,16 @@ Multi-column tables preserve compact numeric columns while keeping prose columns
 
 ```bash
 npm install
+npm run lint
 npm test
 npm run build
 ```
 
+> Tip: To auto-sync build artifacts (`main.js`, `manifest.json`, `styles.css`) into a local vault during `npm run dev` or `npm run build`, create a gitignored `.env.local` file with `OBSIDIAN_PLUGIN_DIR="/path/to/your/vault/.obsidian/plugins/safari-paper-reader"`.
+
 ## Support
 
-If **Safari Paper Reader** makes your Obsidian reading experience calmer and cleaner, you can support ongoing development on Ko-fi:
+If **Safari Paper Reader** makes your Obsidian reading experience calmer and cleaner, consider starring the repo or supporting ongoing development on Ko-fi:
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pobbot)
 
