@@ -1,6 +1,6 @@
 # Safari Paper Reader
 
-Transforms Obsidian Markdown notes into a **macOS Safari Reader–inspired floating paper sheet** over a matte desktop surface — complete with two-page continuous vertical reading, direct edge-drag width resizing, structured tree cards, container-adaptive tables, smart duplicate heading deduplication, optional floating outline card, and 2x Retina PNG export.
+Transforms Obsidian Markdown notes into a **macOS Safari Reader–inspired floating paper sheet** over a matte desktop surface — with single-column paginated or infinite-height reading (100% native live editing), two-page continuous vertical reading, direct edge-drag width resizing, container-adaptive tables with native column resizing, structured tree cards, three paper themes (white / sepia / dark), optional floating outline card, and 1x / 2x / 3x Retina PNG export.
 
 ![Safari Paper Reader — Floating Paper Sheet, Edge-Drag Resizing & Structured Tree Card](https://raw.githubusercontent.com/jqlong17/obsidian-safari-paper-reader/main/docs/assets/hero-single-paper.png)
 
@@ -25,7 +25,7 @@ Multi-column tables preserve compact numeric columns while keeping prose columns
 
 ## Features
 
-- **Authentic Safari Reader floating paper sheet (paginated by default)**: Matte `#E6E6E6` desktop surface (`#141414` in dark mode) with crisp sharp-cornered (`0px`) white (`#FFFFFF` / `#202022`) or warm sepia paper sheets and soft multi-layer drop shadows in both **Live Preview** and **Reading View**.
+- **Authentic Safari Reader floating paper sheet (paginated by default)**: Matte desktop surface with crisp sharp-cornered (`0px`) paper sheets, soft multi-layer drop shadows, and three paper themes — Safari white, warm sepia, and dark mode — in both **Live Preview** and **Reading View**.
 - **Single-column paginated & infinite height toggle (100% native live editing)**: Notes default to discrete single-column paper pages with full-bleed desk gaps and subtle page numbers right inside CodeMirror 6 (keeping native cursor, IME, selection, and paste intact). Click the page toggle icon (`files` / `scroll-text`) to the left of the two-page button anytime to switch between **Paginated pages** and **Infinite height**.
 - **Two-page continuous vertical reading & direct in-place editing**: Click the two-column icon (`columns-2`) in the note header to view and edit long articles as side-by-side discrete paper sheets with native vertical scrolling, symmetric top/bottom margins, resolution-adaptive sheet height (laptops to external 4K displays), orphan-heading protection, smart list/table pagination (with repeated `<thead>`), quiet borderless block editing, cell-level table editing (`Tab` / `Shift+Tab` / `Enter` / `Esc`), and interactive task checkboxes.
 - **Direct edge-drag width resizing (single & two-page)**: Hover over the outer left or right edge of the paper sheet (or two-page row) and drag symmetrically in real time (`560px–1800px` single-page, `800px–2200px` two-page) with a live pixel width pill. Double-click either edge to reset to default width.
@@ -33,7 +33,6 @@ Multi-column tables preserve compact numeric columns while keeping prose columns
 - **Container-adaptive tables & built-in column drag-resizing (zero Markdown pollution)**: Sharp `0px` tables with crisp vertical dividers, automatic density scaling for wide vs. two-page narrow sheets, content-aware minimum column widths, clean slim horizontal scrollbars when overflowing, and **native column divider drag-resizing** (`48px–960px`, double-click divider to reset) persisted cleanly in plugin `data.json` across Live Preview, Reading View, Two-Page Mode (including split tables), and PNG export. Still yields cleanly if you also use third-party resizer plugins.
 - **Smart duplicate inline title hiding**: Automatically hides Obsidian's file-name inline title when a note already contains a level-1 `# H1` heading, while keeping the inline title visible for quick notes without a level-1 heading.
 - **1:1 Retina PNG export (`Export to PNG...`)**: Adds **Export to PNG...** right below **Export to PDF** in the note's `···` menu (and Command Palette). Renders the complete note offscreen at 1x / 2x (Retina) / 3x resolution with embedded local images inlined and optional matte desk frame + paper shadow.
-- **Distraction-free reading chrome**: Optional toggles to hide the in-document properties block and bottom-right status bar while paper mode is active.
 - **Optional floating outline card**: Disabled by default so you can keep using Obsidian's built-in sidebar outline; enable it in settings for a flush top-aligned, stationary-toggle outline card with real-time scroll spy.
 
 ## Commands
